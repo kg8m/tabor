@@ -28,6 +28,14 @@ export interface TooltipAnchor {
 export type TooltipPlacement = "below" | "above";
 
 /**
+ * Optional settings for `useTooltip`.
+ */
+export interface TooltipOptions {
+  placement?: TooltipPlacement;
+  anchorReference?: RefObject<HTMLElement | null>;
+}
+
+/**
  * The tooltip state and hover handlers returned by `useTooltip`.
  */
 export interface TooltipControls {
@@ -43,25 +51,25 @@ export interface TooltipControls {
  * whatever else already measures that element—e.g. `useOverflowDetection`—
  * without needing a merged-ref helper.
  *
- * `placement` picks which side the tooltip prefers. Tab rows pass `"above"`:
- * a row’s ancestors and descendants matter equally, but with the rows above
- * covered, the hovered row’s own indentation still shows it has ancestors,
- * while with the rows below covered, only its small collapse toggle (or
- * dot) hints at descendants—too subtle to notice out of the corner of an
- * eye.
+ * `options.placement` picks which side the tooltip prefers. Tab rows pass
+ * `"above"`: a row’s ancestors and descendants matter equally, but with the
+ * rows above covered, the hovered row’s own indentation still shows it has
+ * ancestors, while with the rows below covered, only its small collapse
+ * toggle (or dot) hints at descendants—too subtle to notice out of the
+ * corner of an eye.
  *
- * `anchor` is the bounding rect of `anchorReference`’s element (bottom-left
- * corner, plus its top edge for opening above it), each pushed `TRIGGER_GAP`
- * away, captured only once the delay elapses—not tracked live—matching
- * `NoteEditor`’s and `ContextMenu`’s “position once, clamp on mount”
- * approach rather than following the trigger continuously.
- * `anchorReference` defaults to the trigger itself; pass a different one to
- * position the tooltip off of a larger element containing a small trigger.
+ * `anchor` is the bounding rect of `options.anchorReference`’s element
+ * (bottom-left corner, plus its top edge for opening above it), each pushed
+ * `TRIGGER_GAP` away, captured only once the delay elapses—not tracked
+ * live—matching `NoteEditor`’s and `ContextMenu`’s “position once, clamp on
+ * mount” approach rather than following the trigger continuously.
+ * `options.anchorReference` defaults to the trigger itself; pass a different
+ * one to position the tooltip off of a larger element containing a small
+ * trigger.
  */
 export function useTooltip(
   reference: RefObject<HTMLElement | null>,
-  placement: TooltipPlacement = "below",
-  anchorReference: RefObject<HTMLElement | null> = reference,
+  { placement = "below", anchorReference = reference }: TooltipOptions = {},
 ): TooltipControls {
   const [isVisible, setIsVisible] = useState(false);
   const [anchor, setAnchor] = useState<TooltipAnchor>({
