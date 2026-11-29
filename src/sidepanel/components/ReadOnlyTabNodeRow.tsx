@@ -24,7 +24,10 @@ export function ReadOnlyTabNodeRow({
   const faviconReference = useRef<HTMLElement>(null);
   // Shown only on hovering the favicon but positioned off of the whole row,
   // the same as `TabNodeRow`’s.
-  const rowTooltip = useTooltip(faviconReference, "above", rowReference);
+  const rowTooltip = useTooltip(faviconReference, {
+    placement: "above",
+    anchorReference: rowReference,
+  });
 
   const className = [
     "tab-node",

@@ -68,7 +68,10 @@ export function TabNodeRow({
   // Shown only on hovering the favicon, so moving the pointer across rows
   // doesn’t keep popping tooltips up over the rows above, but positioned off
   // of the whole row, so it doesn’t cover the row itself.
-  const rowTooltip = useTooltip(faviconReference, "above", rowReference);
+  const rowTooltip = useTooltip(faviconReference, {
+    placement: "above",
+    anchorReference: rowReference,
+  });
 
   const handleClose = (event: MouseEvent) => {
     event.stopPropagation();
