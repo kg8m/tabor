@@ -19,7 +19,18 @@ import {
   updateTab,
   type DropTarget,
 } from "../shared/tree/mutations";
-import type { TaborMessage } from "../shared/messages";
+import type {
+  ImportProgressMessage,
+  ImportTreeResult,
+  TaborMessage,
+} from "../shared/messages";
+import type { NestedTab } from "../shared/tree/export-file";
+import {
+  addImportedTab,
+  flattenNestedTabs,
+  resolveImportParentId,
+} from "../shared/tree/import";
+import { createTabUrlWatcher, openTabUnloaded } from "./open-tab";
 import {
   DEBUG_LOG_KEY_PREFIX,
   NORMAL_WINDOWS_GAP_KEY,
@@ -108,7 +119,11 @@ import {
   setOriginalPageShouldReturn,
   trackOriginalPage,
 } from "../shared/tree/original-page";
-import { isTaborOwnTab, toActualTab } from "../shared/tabs";
+import {
+  isTaborOwnTab,
+  normalizeFavIconUrl,
+  toActualTab,
+} from "../shared/tabs";
 import { queryOpenWindowIds } from "../shared/windows";
 
 /**
@@ -1657,6 +1672,118 @@ async function handleRemoveSavedTrees(treeIds: string[]): Promise<void> {
   await Promise.all(removable.values().map((treeId) => removeTree(treeId)));
 }
 
+async function notifyImportProgress(
+  windowId: number,
+  processedCount: number,
+  totalCount: number,
+): Promise<void> {
+  const message: ImportProgressMessage = {
+    type: "importProgress",
+    windowId,
+    processedCount,
+    totalCount,
+  };
+  try {
+    await chrome.runtime.sendMessage(message);
+  } catch {
+    // No side panel is open to receive it, which is fine.
+  }
+}
+
+/**
+ * Opens `tabs` at the end of window `windowId`’s tree, along with their
+ * tree, e.g. ones imported from a file (see `export-file.ts`): one at a
+ * time, depth first, each suspended as soon as its URL is known (see
+ * `openTabUnloaded`) and added under its parent with the file’s title,
+ * favicon and note (see `addImportedTab`).
+ *
+ * Runs as a single task of the `enqueue` queue from start to end, so that
+ * each tab’s node is added only once it’s been opened and suspended, under
+ * its final ID: nothing else gets to handle its events in between. The
+ * events queued up meanwhile find nothing left to do once they run—the
+ * node’s already there for `onCreated`, and `onUpdated`/`onReplaced` for the
+ * tab’s ID before suspending it find no node—so none of them overwrites the
+ * file’s title with what the browser reports for a suspended tab (just its
+ * host name). The flip side is that the rest of Tabor’s event handling waits
+ * until the whole import is done.
+ *
+ * Saves the tree after each tab, so that the side panel shows the tabs as
+ * they’re added, and those already added stay even if the service worker
+ * gets stopped partway.
+ */
+async function handleImportTree(
+  windowId: number,
+  tabs: NestedTab[],
+): Promise<ImportTreeResult> {
+  await ensureInitialized();
+
+  const entries = flattenNestedTabs(tabs);
+  const result: ImportTreeResult = {
+    totalCount: entries.length,
+    openedCount: 0,
+    unopenablePageCount: 0,
+    isAborted: false,
+  };
+  if (isDeletedWindow(windowId)) {
+    return { ...result, isAborted: true };
+  }
+
+  // Tab IDs by the index of their entry, for `resolveImportParentId`.
+  const openedTabIds = new Map<number, number>();
+  const watcher = createTabUrlWatcher();
+  try {
+    for (const [index, entry] of entries.entries()) {
+      const opened = await openTabUnloaded(
+        watcher,
+        windowId,
+        entry.tab.url,
+        entry.tab.title,
+      );
+      if (opened.status === "windowGone") {
+        result.isAborted = true;
+        break;
+      }
+
+      if (opened.status === "opened") {
+        openedTabIds.set(index, opened.tabId);
+        result.openedCount += 1;
+        if (opened.isUnopenablePage) {
+          result.unopenablePageCount += 1;
+        }
+
+        const updated = addImportedTab(
+          getTree(windowId),
+          {
+            ...entry.tab,
+            favIconUrl: normalizeFavIconUrl(entry.tab.favIconUrl),
+          },
+          {
+            id: opened.tabId,
+            url: opened.url,
+            isSuspended: opened.isSuspended,
+            isUnopenablePage: opened.isUnopenablePage,
+          },
+          resolveImportParentId(entries, index, openedTabIds),
+        );
+        setTree(windowId, updated);
+        await saveWindowTree(windowId, updated);
+      }
+
+      // Not awaited: there’s no need to wait for the side panel.
+      void notifyImportProgress(windowId, index + 1, entries.length);
+    }
+  } finally {
+    watcher.dispose();
+  }
+
+  // The tabs were opened at the end of the window in the same depth-first
+  // order as the tree’s, so this is mostly a safety net.
+  if (!result.isAborted && result.openedCount > 0) {
+    await syncNativeOrder(getTree(windowId), windowId);
+  }
+  return result;
+}
+
 async function handleMoveNode(
   tabIds: number[],
   target: DropTarget,
@@ -1915,48 +2042,71 @@ chrome.tabs.onActivated.addListener((activeInfo) =>
 
 // Side-panel-driven tree changes (e.g. toggling collapsed) arrive here
 // instead of through a chrome.tabs/chrome.windows event.
-chrome.runtime.onMessage.addListener((message: TaborMessage) => {
-  switch (message.type) {
-    case "toggleCollapsed": {
-      void enqueue(() => handleToggleCollapsed(message.tabId));
-      break;
+chrome.runtime.onMessage.addListener(
+  (
+    message: TaborMessage,
+    _sender,
+    sendResponse: (response?: ImportTreeResult) => void,
+  ) => {
+    switch (message.type) {
+      case "toggleCollapsed": {
+        void enqueue(() => handleToggleCollapsed(message.tabId));
+        break;
+      }
+      case "moveNode": {
+        void enqueue(() => handleMoveNode(message.tabIds, message.target));
+        break;
+      }
+      case "restoreBackup": {
+        void enqueue(() =>
+          handleRestoreBackup(message.windowId, message.timestamp),
+        );
+        break;
+      }
+      case "registerPendingClose": {
+        registerPendingClose(message.windowId, message.tabIds);
+        break;
+      }
+      case "updateNote": {
+        void enqueue(() => handleUpdateNote(message.tabId, message.note));
+        break;
+      }
+      case "forgetOriginalPages": {
+        void enqueue(() =>
+          handleForgetOriginalPages(message.windowId, message.tabIds),
+        );
+        break;
+      }
+      case "registerPendingTreeMove": {
+        registerPendingTreeMove(getTree(message.windowId), message.tabIds);
+        // The tabs leave the source window one `onDetached` at a time, with
+        // `await`ed moves in between that can outlast the native debounce—
+        // register them as a single batch so the focus target is picked once,
+        // with all of them excluded.
+        registerPendingClose(message.windowId, message.tabIds);
+        break;
+      }
+      case "removeSavedTrees": {
+        void enqueue(() => handleRemoveSavedTrees(message.treeIds));
+        break;
+      }
+      case "importTree": {
+        void enqueue(async () => {
+          try {
+            sendResponse(
+              await handleImportTree(message.windowId, message.tabs),
+            );
+          } catch (error) {
+            console.error("Tabor: failed to import a tree", { error });
+            // Still answered, so the side panel doesn’t wait forever.
+            sendResponse(undefined);
+          }
+        });
+        // Keeps the message channel open for the answer sent above once done.
+        return true;
+      }
     }
-    case "moveNode": {
-      void enqueue(() => handleMoveNode(message.tabIds, message.target));
-      break;
-    }
-    case "restoreBackup": {
-      void enqueue(() =>
-        handleRestoreBackup(message.windowId, message.timestamp),
-      );
-      break;
-    }
-    case "registerPendingClose": {
-      registerPendingClose(message.windowId, message.tabIds);
-      break;
-    }
-    case "updateNote": {
-      void enqueue(() => handleUpdateNote(message.tabId, message.note));
-      break;
-    }
-    case "forgetOriginalPages": {
-      void enqueue(() =>
-        handleForgetOriginalPages(message.windowId, message.tabIds),
-      );
-      break;
-    }
-    case "registerPendingTreeMove": {
-      registerPendingTreeMove(getTree(message.windowId), message.tabIds);
-      // The tabs leave the source window one `onDetached` at a time, with
-      // `await`ed moves in between that can outlast the native debounce—
-      // register them as a single batch so the focus target is picked once,
-      // with all of them excluded.
-      registerPendingClose(message.windowId, message.tabIds);
-      break;
-    }
-    case "removeSavedTrees": {
-      void enqueue(() => handleRemoveSavedTrees(message.treeIds));
-      break;
-    }
-  }
-});
+    // Any other message is answered with nothing, closing the channel.
+    return false;
+  },
+);

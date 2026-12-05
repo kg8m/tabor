@@ -1,3 +1,4 @@
+import type { NestedTab } from "./tree/export-file";
 import type { DropTarget } from "./tree/mutations";
 
 /**
@@ -85,6 +86,33 @@ export interface RemoveSavedTreesMessage {
 }
 
 /**
+ * Open `tabs` in a window, at the end of its tree, along with their tree
+ * (see `handleImportTree`). Answered with an `ImportTreeResult` once done,
+ * and with `undefined` if it fails altogether; `ImportProgressMessage`s
+ * report how far it has got in the meantime.
+ */
+export interface ImportTreeMessage {
+  type: "importTree";
+  windowId: number;
+  tabs: NestedTab[];
+}
+
+/**
+ * How importing a tree turned out (see `ImportTreeMessage`).
+ */
+export interface ImportTreeResult {
+  // How many tabs were to be opened, including every descendant.
+  totalCount: number;
+  // How many tabs were opened, including those on the unopenable page.
+  openedCount: number;
+  // How many of `openedCount` were opened on the page shown in place of a
+  // tab Tabor can’t open (see `unopenable-page.ts`).
+  unopenablePageCount: number;
+  // Whether opening tabs stopped partway, as the window went away.
+  isAborted: boolean;
+}
+
+/**
  * The discriminated union of every message the side panel can send the
  * background service worker (see `chrome.runtime.onMessage` in
  * `src/background/index.ts`).
@@ -97,4 +125,16 @@ export type TaborMessage =
   | UpdateNoteMessage
   | ForgetOriginalPagesMessage
   | RegisterPendingTreeMoveMessage
-  | RemoveSavedTreesMessage;
+  | RemoveSavedTreesMessage
+  | ImportTreeMessage;
+
+/**
+ * Sent from the background service worker to the side panel after each tab
+ * an `ImportTreeMessage` is to open, whether or not it could be opened.
+ */
+export interface ImportProgressMessage {
+  type: "importProgress";
+  windowId: number;
+  processedCount: number;
+  totalCount: number;
+}
