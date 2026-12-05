@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   forgetOriginalPageIfReached,
   getOriginalPageOrigin,
+  getOriginalPageToShow,
   isReloadingOriginalPage,
   markOriginalPagesForReturn,
   recordOriginalPage,
@@ -545,5 +546,35 @@ describe("returning suspended tabs to their original pages", () => {
 
     expect(activate(tree, 1).returnUrl).toBeUndefined();
     expect(tree.nodes[1]?.originalPage).not.toBeNull();
+  });
+});
+
+describe("getOriginalPageToShow", () => {
+  it("returns the original page of a tab somewhere else", () => {
+    const node = createNode({
+      id: 1,
+      url: LOGIN_URL,
+      originalPage: createOriginalPage({ shouldReturn: false }),
+    });
+
+    expect(getOriginalPageToShow(node)).toEqual(
+      createOriginalPage({ shouldReturn: false }),
+    );
+  });
+
+  it("returns undefined for a tab on its original page", () => {
+    const node = createNode({
+      id: 1,
+      url: "https://www.example.com/page/",
+      originalPage: createOriginalPage(),
+    });
+
+    expect(getOriginalPageToShow(node)).toBeUndefined();
+  });
+
+  it("returns undefined for a tab without an original page", () => {
+    expect(
+      getOriginalPageToShow(createNode({ id: 1, url: LOGIN_URL })),
+    ).toBeUndefined();
   });
 });

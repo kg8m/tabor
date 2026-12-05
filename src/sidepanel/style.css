@@ -366,6 +366,19 @@ button.tab-node__toggle {
   }
 }
 
+/* Right after the favicon, before the title: the favicon and title next to
+   it are the original page’s rather than the tab’s current one’s (see
+   `getOriginalPageToShow`). */
+.tab-node__original-page {
+  flex: none;
+  width: 12px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: color-mix(in srgb, currentColor 65%, transparent);
+}
+
 .tab-node__audible {
   flex: none;
   width: 12px;
@@ -860,6 +873,21 @@ button.tab-node__toggle {
   white-space: pre-wrap;
 }
 
+/* Laid out the same as `.tooltip__note`, without preserving line breaks. */
+.tooltip__section {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.tooltip__hint {
+  margin-top: 2px;
+  font-style: italic;
+}
+
+.tooltip__section svg,
 .tooltip__note svg {
   flex-shrink: 0;
   /* Aligns the icon with the note text’s first line rather than its own

@@ -241,3 +241,16 @@ export function isReloadingOriginalPage(
     isEquivalentUrl(node.url, node.originalPage.url)
   );
 }
+
+/**
+ * The original page to show `node` as, in place of the page it’s on: its
+ * original page, as long as it hasn’t made it back there—`undefined`
+ * otherwise. Shown whether or not it’s marked to be taken back (see
+ * `shouldReturn`), as the tab still has a page to get back to either way.
+ */
+export function getOriginalPageToShow(node: TabNode): OriginalPage | undefined {
+  const { originalPage } = node;
+  return originalPage === null || isEquivalentUrl(node.url, originalPage.url)
+    ? undefined
+    : originalPage;
+}

@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { createPortal } from "react-dom";
 import type { TooltipAnchor } from "../hooks/useTooltip";
 import { useViewportClampedPosition } from "../hooks/useViewportClampedPosition";
-import { NoteIcon } from "./icons";
+import { NoteIcon, OriginalPageIcon } from "./icons";
 
 // A URL can run far longer than anything meant to be read in full (tracking
 // params, encoded query strings); truncate rather than let the tooltip grow
@@ -19,7 +19,11 @@ interface TooltipProps {
   text: string;
   // Rendered on its own line below `text`, e.g. a tab’s URL below its title.
   secondaryText?: string;
-  // Rendered below `secondaryText`, e.g. a tab’s note. Shown in full
+  // Rendered below `secondaryText`, for a tab shown as its original page
+  // (see `getOriginalPageToShow`): where it actually is now, and whether
+  // activating it takes it back.
+  currentPage?: { url: string; willReturn: boolean };
+  // Rendered below `currentPage`, e.g. a tab’s note. Shown in full
   // (line breaks preserved) rather than truncated—unlike `secondaryText`,
   // this is content the user wrote themselves, not an incidental URL.
   noteText?: string;
@@ -37,6 +41,7 @@ interface TooltipProps {
 export function Tooltip({
   text,
   secondaryText,
+  currentPage,
   noteText,
   anchor,
 }: TooltipProps) {
@@ -53,6 +58,22 @@ export function Tooltip({
       <div className="tooltip__text">{text}</div>
       {secondaryText !== undefined && (
         <div className="tooltip__secondary">{truncate(secondaryText)}</div>
+      )}
+      {currentPage !== undefined && (
+        <div className="tooltip__section">
+          <OriginalPageIcon />
+          <div>
+            <div>Now on another page:</div>
+            <div className="tooltip__secondary">
+              {truncate(currentPage.url)}
+            </div>
+            {currentPage.willReturn && (
+              <div className="tooltip__hint">
+                Activating this tab takes it back to the page above.
+              </div>
+            )}
+          </div>
+        </div>
       )}
       {noteText !== undefined && (
         <div className="tooltip__note">

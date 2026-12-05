@@ -1,5 +1,6 @@
 import type { MouseEvent, RefCallback } from "react";
 import { getCachedFaviconUrl } from "../../shared/tabs";
+import { getOriginalPageToShow } from "../../shared/tree/original-page";
 import type { TabNode } from "../../shared/tree/types";
 import { useOverflowDetection } from "../hooks/useOverflowDetection";
 import {
@@ -7,6 +8,7 @@ import {
   ChevronIcon,
   DefaultFaviconIcon,
   LeafIcon,
+  OriginalPageIcon,
   PinIcon,
 } from "./icons";
 
@@ -36,7 +38,8 @@ const MAX_SHOWN_HIDDEN_DESCENDANT_COUNT = 99;
 /**
  * The parts of a `.tab-node` row shared by the live tree’s `TabNodeRow` and
  * a saved tree preview’s `ReadOnlyTabNodeRow`: the collapse toggle (or
- * pin/leaf marker), favicon, title, audible indicator, and note text. Laid
+ * pin/leaf marker), favicon, original page indicator, title, audible
+ * indicator, and note text. Laid
  * out as direct flex children of whichever `.tab-node` element renders it.
  */
 export function TabNodeContent({
@@ -48,8 +51,12 @@ export function TabNodeContent({
   onFaviconMouseEnter,
   onFaviconMouseLeave,
 }: TabNodeContentProps) {
+  // A tab sent away from its original page (e.g. to a login page) is shown
+  // as that page, so it’s recognizable as what it was before.
+  const originalPage = getOriginalPageToShow(node);
+  const page = originalPage ?? node;
   const { ref: titleReference, isOverflowing: isTitleOverflowing } =
-    useOverflowDetection<HTMLSpanElement>(node.title);
+    useOverflowDetection<HTMLSpanElement>(page.title);
   const { ref: noteReference, isOverflowing: isNoteOverflowing } =
     useOverflowDetection<HTMLSpanElement>(node.note ?? "");
 
@@ -117,20 +124,20 @@ export function TabNodeContent({
           {...faviconProps}
           className="tab-node__favicon tab-node__spinner"
         />
-      ) : node.favIconUrl ? (
+      ) : page.favIconUrl ? (
         <img
           {...faviconProps}
           className="tab-node__favicon"
-          src={node.favIconUrl}
+          src={page.favIconUrl}
           alt=""
         />
-      ) : node.url ? (
+      ) : page.url ? (
         // No usable `favIconUrl` (e.g. a `chrome://` or `file://` page): fall
         // back to the browser’s own cached favicon for the page.
         <img
           {...faviconProps}
           className="tab-node__favicon"
-          src={getCachedFaviconUrl(node.url, 16)}
+          src={getCachedFaviconUrl(page.url, 16)}
           alt=""
         />
       ) : (
@@ -145,6 +152,15 @@ export function TabNodeContent({
           <DefaultFaviconIcon />
         </span>
       )}
+      {originalPage !== undefined && (
+        <span
+          className="tab-node__original-page"
+          role="img"
+          aria-label="Away from its original page"
+        >
+          <OriginalPageIcon />
+        </span>
+      )}
       <span
         ref={titleReference}
         className={
@@ -153,7 +169,7 @@ export function TabNodeContent({
             : "tab-node__title"
         }
       >
-        {node.title}
+        {page.title}
       </span>
       {node.audible && (
         <span

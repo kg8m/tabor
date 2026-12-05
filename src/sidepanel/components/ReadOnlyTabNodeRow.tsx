@@ -3,6 +3,7 @@ import type { TabNode } from "../../shared/tree/types";
 import { useTooltip } from "../hooks/useTooltip";
 import { NoteIcon } from "./icons";
 import { TabNodeContent } from "./TabNodeContent";
+import { getTabTooltipContent } from "../tab-tooltip";
 import { Tooltip } from "./Tooltip";
 
 interface ReadOnlyTabNodeRowProps {
@@ -64,9 +65,7 @@ export function ReadOnlyTabNodeRow({
       )}
       {rowTooltip.isVisible && (
         <Tooltip
-          text={node.title}
-          secondaryText={node.url}
-          noteText={node.note ?? undefined}
+          {...getTabTooltipContent(node, { isPreview: true })}
           anchor={rowTooltip.anchor}
         />
       )}

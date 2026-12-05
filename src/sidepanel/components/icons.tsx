@@ -163,6 +163,27 @@ export function AudibleIcon() {
 }
 
 /**
+ * Marks a tab sent away from its original page (see `original-page.ts`),
+ * shown as that page instead: a hooked arrow heading back.
+ */
+export function OriginalPageIcon() {
+  return (
+    <IconBase
+      width="12"
+      height="12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 6.5h7a3.5 3.5 0 0 1 0 7H7" />
+      <polyline points="6,3.5 3,6.5 6,9.5" />
+    </IconBase>
+  );
+}
+
+/**
  * Opens or indicates a tab’s note.
  */
 export function NoteIcon() {

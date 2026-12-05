@@ -10,6 +10,7 @@ import { useTooltip } from "../hooks/useTooltip";
 import { CloseIcon, NoteIcon, PauseIcon } from "./icons";
 import { NoteEditor } from "./NoteEditor";
 import { TabNodeContent } from "./TabNodeContent";
+import { getTabTooltipContent } from "../tab-tooltip";
 import { Tooltip } from "./Tooltip";
 
 interface TabNodeRowProps {
@@ -181,12 +182,7 @@ export function TabNodeRow({
       {/* Suppressed while this row’s note editor is open, so it never shows
           up on top of the editor. */}
       {rowTooltip.isVisible && !editingNoteAnchor && (
-        <Tooltip
-          text={node.title}
-          secondaryText={node.url}
-          noteText={node.note ?? undefined}
-          anchor={rowTooltip.anchor}
-        />
+        <Tooltip {...getTabTooltipContent(node)} anchor={rowTooltip.anchor} />
       )}
       {editingNoteAnchor &&
         // Portaled to `document.body` rather than rendered in place: this

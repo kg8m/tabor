@@ -21,6 +21,9 @@ Chrome and Vivaldi are the only officially supported browsers, but it may also w
 - A right-click context menu for the targeted tab(s): reload, suspend (`chrome.tabs.discard`) the tab/its tree/every
   other tab, close the tab/its tree, pin/unpin, add/edit a note, and move tab(s)/tree(s) to another window
 - A free-text note per tab, shown in its row
+- A suspended tab remembers the page it was on. If it’s reloaded somewhere else instead (typically a login page after a
+  browser restart, once its session has expired), its row keeps showing that page, and activating it takes it back
+  there, one tab at a time so a service remembering where to return to after logging in keeps each tab’s own page
 - The tree’s order stays in sync with the native tab bar in both directions
 - Tree state persists across browser restarts (tabs and windows are re-matched by URL, since their ids change) and is
   periodically backed up, with a history view to preview and restore an earlier snapshot
