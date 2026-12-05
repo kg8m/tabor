@@ -98,6 +98,7 @@ import {
   toTabUpdate,
 } from "./tab-update";
 import {
+  forgetOriginalPages,
   getOriginalPageOrigin,
   isReloadingOriginalPage,
   markOriginalPagesForReturn,
@@ -1485,6 +1486,26 @@ async function handleUpdateNote(
   await saveWindowTree(tab.windowId, updated);
 }
 
+async function handleForgetOriginalPages(
+  windowId: number,
+  tabIds: number[],
+): Promise<void> {
+  await ensureInitialized();
+
+  if (isDeletedWindow(windowId)) {
+    return;
+  }
+
+  const tree = getTree(windowId);
+  const updated = forgetOriginalPages(tree, tabIds);
+  if (updated === tree) {
+    return;
+  }
+
+  setTree(windowId, updated);
+  await saveWindowTree(windowId, updated);
+}
+
 /**
  * Move the window’s tabs to match the tree’s order: pinned tabs to
  * `getPinnedNodes`’ order, at the window’s frontmost slots, followed by the
@@ -1916,6 +1937,12 @@ chrome.runtime.onMessage.addListener((message: TaborMessage) => {
     }
     case "updateNote": {
       void enqueue(() => handleUpdateNote(message.tabId, message.note));
+      break;
+    }
+    case "forgetOriginalPages": {
+      void enqueue(() =>
+        handleForgetOriginalPages(message.windowId, message.tabIds),
+      );
       break;
     }
     case "registerPendingTreeMove": {

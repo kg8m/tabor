@@ -172,6 +172,9 @@ export function App() {
                 openEditor(contextMenuSingleTargetId, anchor);
               }
             }}
+            originalPageTargetIds={menu.targetIds.filter(
+              (id) => tree.nodes[id]?.originalPage != null,
+            )}
             onClose={closeMenu}
           />
         )}

@@ -254,3 +254,18 @@ export function getOriginalPageToShow(node: TabNode): OriginalPage | undefined {
     ? undefined
     : originalPage;
 }
+
+/**
+ * Forget the original pages of tabs `ids`, for when the user no longer
+ * wants them taken back there (e.g. a page they’ve stopped logging in to).
+ * Tabs without one are left alone.
+ */
+export function forgetOriginalPages(tree: TreeState, ids: number[]): TreeState {
+  let updated = tree;
+  for (const id of ids) {
+    if (updated.nodes[id]?.originalPage != null) {
+      updated = updateOriginalPage(updated, id, null);
+    }
+  }
+  return updated;
+}

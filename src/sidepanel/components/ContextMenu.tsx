@@ -10,6 +10,7 @@ import {
   MoveToWindowIcon,
   NewWindowIcon,
   NoteIcon,
+  ForgetOriginalPageIcon,
   PauseIcon,
   PinIcon,
   ReloadIcon,
@@ -79,6 +80,12 @@ interface ContextMenuProps {
   // spec—the note item itself is hidden for a multi-tab selection.
   targetNote: string | null | undefined;
   onOpenNoteEditor: (anchor: NoteEditorAnchor) => void;
+  // Those of `targetIds` remembering an original page (see
+  // `original-page.ts`). Unlike the note item, “Forget original page” applies
+  // to every target having one, not just a single one: there can be several
+  // tabs the user no longer wants taken back at once (e.g. a service they’ve
+  // stopped logging in to).
+  originalPageTargetIds: number[];
   onClose: () => void;
 }
 
@@ -109,6 +116,7 @@ export function ContextMenu({
   activeTabId,
   targetNote,
   onOpenNoteEditor,
+  originalPageTargetIds,
   onClose,
 }: ContextMenuProps) {
   // Discarding the active tab is a no-op—Chrome has to reload it right away
@@ -223,6 +231,18 @@ export function ContextMenu({
   // a row’s own note button anchors off of its own position.
   const handleOpenNoteEditor = (): void => {
     onOpenNoteEditor({ x: position.left, y: position.top });
+    onClose();
+  };
+
+  const handleForgetOriginalPages = (): void => {
+    if (windowId !== undefined) {
+      const message: TaborMessage = {
+        type: "forgetOriginalPages",
+        windowId,
+        tabIds: originalPageTargetIds,
+      };
+      void chrome.runtime.sendMessage(message);
+    }
     onClose();
   };
 
@@ -414,6 +434,19 @@ export function ContextMenu({
                 >
                   <NoteIcon />
                   {targetNote === null ? "Add note" : "Edit note"}
+                </button>
+              )}
+              {originalPageTargetIds.length > 0 && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="context-menu__item"
+                  onClick={handleForgetOriginalPages}
+                >
+                  <ForgetOriginalPageIcon />
+                  {originalPageTargetIds.length === 1
+                    ? "Forget original page"
+                    : `Forget ${originalPageTargetIds.length} original pages`}
                 </button>
               )}
               <button

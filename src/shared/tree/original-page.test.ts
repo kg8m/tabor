@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   forgetOriginalPageIfReached,
+  forgetOriginalPages,
   getOriginalPageOrigin,
   getOriginalPageToShow,
   isReloadingOriginalPage,
@@ -576,5 +577,27 @@ describe("getOriginalPageToShow", () => {
     expect(
       getOriginalPageToShow(createNode({ id: 1, url: LOGIN_URL })),
     ).toBeUndefined();
+  });
+});
+
+describe("forgetOriginalPages", () => {
+  it("forgets the original pages of the given tabs only", () => {
+    const tree = createTree(
+      createNode({ id: 1, originalPage: createOriginalPage() }),
+      createNode({ id: 2 }),
+      createNode({ id: 3, originalPage: createOriginalPage() }),
+    );
+
+    const result = forgetOriginalPages(tree, [1, 2]);
+
+    expect(result.nodes[1]?.originalPage).toBeNull();
+    expect(result.nodes[2]?.originalPage).toBeNull();
+    expect(result.nodes[3]?.originalPage).toEqual(createOriginalPage());
+  });
+
+  it("returns the same tree when none of the given tabs has an original page", () => {
+    const tree = createTree(createNode({ id: 1 }));
+
+    expect(forgetOriginalPages(tree, [1, 2])).toBe(tree);
   });
 });

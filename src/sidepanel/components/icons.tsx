@@ -184,6 +184,28 @@ export function OriginalPageIcon() {
 }
 
 /**
+ * Forgets a tab’s original page: `OriginalPageIcon` struck through, the
+ * usual way of saying “no longer”.
+ */
+export function ForgetOriginalPageIcon() {
+  return (
+    <IconBase
+      width="12"
+      height="12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 6.5h7a3.5 3.5 0 0 1 0 7H7" />
+      <polyline points="6,3.5 3,6.5 6,9.5" />
+      <line x1="14.5" y1="3.5" x2="3.5" y2="14.5" />
+    </IconBase>
+  );
+}
+
+/**
  * Opens or indicates a tab’s note.
  */
 export function NoteIcon() {

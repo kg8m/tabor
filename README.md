@@ -19,7 +19,8 @@ Chrome and Vivaldi are the only officially supported browsers, but it may also w
   the selection)
 - Collapse/expand per node
 - A right-click context menu for the targeted tab(s): reload, suspend (`chrome.tabs.discard`) the tab/its tree/every
-  other tab, close the tab/its tree, pin/unpin, add/edit a note, and move tab(s)/tree(s) to another window
+  other tab, close the tab/its tree, pin/unpin, add/edit a note, forget the original page(s) (see below), and move
+  tab(s)/tree(s) to another window
 - A free-text note per tab, shown in its row
 - A suspended tab remembers the page it was on. If it’s reloaded somewhere else instead (typically a login page after a
   browser restart, once its session has expired), its row keeps showing that page, and activating it takes it back

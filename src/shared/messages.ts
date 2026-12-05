@@ -54,6 +54,15 @@ export interface UpdateNoteMessage {
 }
 
 /**
+ * Forget the original pages of tabs in a window (see `forgetOriginalPages`).
+ */
+export interface ForgetOriginalPagesMessage {
+  type: "forgetOriginalPages";
+  windowId: number;
+  tabIds: number[];
+}
+
+/**
  * Declares tabs the side panel is about to move together to another window
  * (see `ContextMenu`’s “Move tab(s)/tree(s) to window”), sent before the
  * corresponding `chrome.tabs.move`/`chrome.windows.create` calls—see
@@ -86,5 +95,6 @@ export type TaborMessage =
   | RestoreBackupMessage
   | RegisterPendingCloseMessage
   | UpdateNoteMessage
+  | ForgetOriginalPagesMessage
   | RegisterPendingTreeMoveMessage
   | RemoveSavedTreesMessage;
