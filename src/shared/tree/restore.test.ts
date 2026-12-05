@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  addStraggler,
   createRestoreSession,
   matchStraggler,
   restoreTree,
@@ -277,7 +278,7 @@ describe("matchStraggler", () => {
       actualTab({ id: 2, url: "https://b.com" }),
     );
 
-    expect(straggler).toEqual({ parentId: 1 });
+    expect(straggler).toMatchObject({ parentId: 1 });
   });
 
   it("returns undefined for a url with no leftover saved node", () => {
@@ -315,7 +316,7 @@ describe("matchStraggler", () => {
       actualTab({ id: 2, url: "https://b.com" }),
     );
 
-    expect(straggler).toEqual({ parentId: 1 });
+    expect(straggler).toMatchObject({ parentId: 1 });
   });
 
   it("falls parentless when a straggler’s saved parent hasn’t shown up yet", () => {
@@ -331,6 +332,72 @@ describe("matchStraggler", () => {
       actualTab({ id: 2, url: "https://b.com" }),
     );
 
-    expect(straggler).toEqual({ parentId: null });
+    expect(straggler).toMatchObject({ parentId: null });
+  });
+
+  it("returns the values its saved node keeps", () => {
+    const originalPage = {
+      url: "https://a.com/inbox",
+      title: "Inbox",
+      favIconUrl: undefined,
+      shouldReturn: true,
+    };
+    const a = createNode({
+      id: 100,
+      url: "https://a.com/login",
+      collapsed: true,
+      note: "memo",
+      originalPage,
+    });
+    const savedTree: TreeState = { nodes: { 100: a }, rootIds: [100] };
+
+    const session = createRestoreSession(savedTree);
+    restoreTree(savedTree, [], session);
+
+    const straggler = matchStraggler(
+      session,
+      actualTab({ id: 1, url: "https://a.com/login" }),
+    );
+
+    expect(straggler?.carriedOver).toEqual({
+      collapsed: true,
+      note: "memo",
+      originalPage,
+    });
+  });
+});
+
+describe("addStraggler", () => {
+  it("adds a straggler under its resolved parent, keeping its saved node’s values", () => {
+    const parent = createNode({ id: 1, url: "https://a.com" });
+    const tree: TreeState = { nodes: { 1: parent }, rootIds: [1] };
+    const originalPage = {
+      url: "https://b.com/inbox",
+      title: "Inbox",
+      favIconUrl: undefined,
+      shouldReturn: true,
+    };
+
+    const result = addStraggler(
+      tree,
+      actualTab({ id: 2, url: "https://b.com/login", title: "Login" }),
+      {
+        parentId: 1,
+        carriedOver: { collapsed: true, note: "memo", originalPage },
+      },
+    );
+
+    expect(result.nodes[1]?.childIds).toEqual([2]);
+    expect(result.nodes[2]).toEqual(
+      createNode({
+        id: 2,
+        url: "https://b.com/login",
+        title: "Login",
+        parentId: 1,
+        collapsed: true,
+        note: "memo",
+        originalPage,
+      }),
+    );
   });
 });

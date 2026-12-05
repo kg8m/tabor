@@ -44,6 +44,7 @@ import {
   registerPendingTreeMove,
 } from "./pending-tree-move";
 import {
+  addStraggler,
   createRestoreSession,
   matchStraggler,
   restoreTree,
@@ -1061,24 +1062,23 @@ async function handleTabCreated(tab: chrome.tabs.Tab): Promise<void> {
   if (straggler || restoreTracking.isRestoring()) {
     // Either a tab from startup’s own session restore that this window’s
     // initial restore pass (see `getRestoreSession`) didn’t get to see yet,
-    // reconnected here to its real saved parent—or, if no saved match was
-    // found, one Chrome is still busy creating as part of that same restore
-    // (see `restoreTracking`), where falling through to “parent =
-    // whatever’s active” below risks stacking a pile of unrelated restored
-    // tabs under it.
-    const parentId = straggler ? straggler.parentId : null;
+    // reconnected here to its real saved parent, keeping its saved note and
+    // the like (see `addStraggler`)—or, if no saved match was found, one
+    // Chrome is still busy creating as part of that same restore (see
+    // `restoreTracking`), where falling through to “parent = whatever’s
+    // active” below risks stacking a pile of unrelated restored tabs under
+    // it.
+    const added = straggler
+      ? addStraggler(tree, actualTab, straggler)
+      : addTab(tree, actualTab, null);
     // A tab restored without loading it shows up already suspended (see
     // `initializeWindow`).
-    let updated = trackOriginalPage(
-      addTab(tree, actualTab, parentId),
-      actualTab.id,
-      {
-        wasSuspended: false,
-        isActive: tab.active,
-        hasStartedLoadingInBackground: false,
-        loadedUrl: undefined,
-      },
-    );
+    let updated = trackOriginalPage(added, actualTab.id, {
+      wasSuspended: false,
+      isActive: tab.active,
+      hasStartedLoadingInBackground: false,
+      loadedUrl: undefined,
+    });
 
     if (!straggler && !actualTab.pinned) {
       // A genuinely new tab with no saved match (e.g. a browser-injected

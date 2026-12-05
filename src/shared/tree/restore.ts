@@ -50,6 +50,27 @@ export function createRestoreSession(savedTree: TreeState): RestoreSession {
 }
 
 /**
+ * The values a saved node keeps once matched to an actual tab, for those
+ * that come from Tabor itself rather than from the tab—`restoreTree` keeps
+ * them by spreading the saved node, and `addStraggler` copies them over to
+ * the new node it adds.
+ */
+export type CarriedOverValues = Pick<
+  TabNode,
+  "collapsed" | "note" | "originalPage"
+>;
+
+/**
+ * What `matchStraggler` found for a straggler: its parent, resolved to an
+ * actual tab, and the values its saved node keeps (see
+ * `CarriedOverValues`).
+ */
+export interface StragglerMatch {
+  parentId: number | null;
+  carriedOver: CarriedOverValues;
+}
+
+/**
  * Matches a tab that shows up after `restoreTree`’s own pass already ran—
  * e.g. because Chrome’s session restore hadn’t created it yet when
  * `restoreTree` queried for actual tabs (see `waitForTabCreationToSettle`,
@@ -65,7 +86,7 @@ export function createRestoreSession(savedTree: TreeState): RestoreSession {
 export function matchStraggler(
   session: RestoreSession,
   actualTab: ActualTab,
-): { parentId: number | null } | undefined {
+): StragglerMatch | undefined {
   const savedNode = session.leftoverByUrl.get(actualTab.url)?.shift();
   if (savedNode === undefined) {
     return undefined;
@@ -76,7 +97,39 @@ export function matchStraggler(
     savedNode.parentId === null
       ? null
       : (session.matchedIds.get(savedNode.parentId) ?? null);
-  return { parentId };
+  return {
+    parentId,
+    carriedOver: {
+      collapsed: savedNode.collapsed,
+      note: savedNode.note,
+      originalPage: savedNode.originalPage,
+    },
+  };
+}
+
+/**
+ * Add a straggler matched by `matchStraggler` under its resolved parent,
+ * keeping its saved node’s values the same way `restoreTree` does for the
+ * tabs it matches.
+ */
+export function addStraggler(
+  tree: TreeState,
+  actualTab: ActualTab,
+  match: StragglerMatch,
+): TreeState {
+  const added = addTab(tree, actualTab, match.parentId);
+  const node = added.nodes[actualTab.id];
+  if (node === undefined) {
+    return added;
+  }
+
+  return {
+    ...added,
+    nodes: {
+      ...added.nodes,
+      [actualTab.id]: { ...node, ...match.carriedOver },
+    },
+  };
 }
 
 /**
