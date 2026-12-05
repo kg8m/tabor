@@ -28,14 +28,14 @@ export function setTree(windowId: number, tree: TreeState): void {
 }
 
 /**
- * Every window’s in-memory tree, keyed by window id.
+ * Every window’s in-memory tree, keyed by window ID.
  */
 export function getAllTrees(): Record<number, TreeState> {
   return Object.fromEntries(trees);
 }
 
 /**
- * The id of the tree a window holds (see `WINDOW_TREE_KEY_PREFIX`), or
+ * The ID of the tree a window holds (see `WINDOW_TREE_KEY_PREFIX`), or
  * `undefined` if it hasn’t been assigned one yet.
  */
 export function getTreeId(windowId: number): string | undefined {
@@ -50,7 +50,7 @@ export function setTreeId(windowId: number, treeId: string): void {
 }
 
 /**
- * Every window’s tree id, keyed by window id.
+ * Every window’s tree ID, keyed by window ID.
  */
 export function getAllTreeIds(): Map<number, string> {
   return new Map(treeIds);
@@ -164,11 +164,11 @@ export function removeRestoreSession(windowId: number): void {
 
 /**
  * Drop all in-memory state for a window, e.g. once it’s confirmed closed.
- * Also marks the window id as deleted (see `isDeletedWindow`): Chrome doesn’t
+ * Also marks the window ID as deleted (see `isDeletedWindow`): Chrome doesn’t
  * guarantee `windows.onRemoved` fires only after every one of that window’s
  * own `tabs.onRemoved`/`onActivated`/etc. events has already been delivered—a
  * straggler among them arriving after this runs would otherwise see `getTree`
- * fall back to an empty tree (this window id no longer being in `trees`) and,
+ * fall back to an empty tree (this window ID no longer being in `trees`) and,
  * for a handler that persists whatever it computes regardless, overwrite this
  * window’s still-valid saved tree with that empty one.
  */
@@ -184,9 +184,9 @@ export function deleteWindow(windowId: number): void {
 }
 
 /**
- * Whether `deleteWindow` has been called for this window id and it hasn’t
+ * Whether `deleteWindow` has been called for this window ID and it hasn’t
  * been reinitialized since (see `clearDeletedWindow`). Event handlers check
- * this before acting on a window id, to guard against exactly the stale-event
+ * this before acting on a window ID, to guard against exactly the stale-event
  * scenario `deleteWindow` documents above.
  */
 export function isDeletedWindow(windowId: number): boolean {
@@ -194,9 +194,9 @@ export function isDeletedWindow(windowId: number): boolean {
 }
 
 /**
- * Clears a window id’s deleted-marker once it’s genuinely live again (e.g.
+ * Clears a window ID’s deleted-marker once it’s genuinely live again (e.g.
  * `initializeWindow`/`initializeAllWindows` starting to treat it as such).
- * Window ids aren’t normally reused within a browser session, so this is
+ * Window IDs aren’t normally reused within a browser session, so this is
  * mostly a safety net rather than something expected to matter in practice.
  */
 export function clearDeletedWindow(windowId: number): void {

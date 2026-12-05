@@ -98,7 +98,7 @@ describe("saveTree / loadTree", () => {
     });
   });
 
-  it("returns undefined when nothing has been saved under the tree id", async () => {
+  it("returns undefined when nothing has been saved under the tree ID", async () => {
     expect(await loadTree(TREE_A)).toBeUndefined();
   });
 
@@ -212,7 +212,7 @@ describe("removeTree", () => {
 });
 
 describe("loadAllTrees", () => {
-  it("returns every saved tree, keyed by tree id", async () => {
+  it("returns every saved tree, keyed by tree ID", async () => {
     const treeA = singleTabTree(1);
     const treeB = singleTabTree(2);
     await saveTree(TREE_A, treeA);
@@ -260,7 +260,7 @@ describe("loadAllTrees", () => {
     );
   });
 
-  it("skips a key whose tree id isn’t well-formed, and legacy window-id keys", async () => {
+  it("skips a key whose tree ID isn’t well-formed, and legacy window-ID keys", async () => {
     const tree = singleTabTree(1);
     await saveTree(TREE_A, tree);
     await chrome.storage.local.set({
@@ -283,7 +283,7 @@ describe("pending removal marks", () => {
     );
   });
 
-  it("skips a mark whose tree id isn’t well-formed", async () => {
+  it("skips a mark whose tree ID isn’t well-formed", async () => {
     await markPendingRemoval(TREE_A);
     await chrome.storage.local.set({
       "tabor:pendingTreeRemoval:abc": 0,
@@ -326,7 +326,7 @@ describe("pending removal marks", () => {
   });
 });
 
-describe("tree ids per window", () => {
+describe("tree IDs per window", () => {
   it("round-trips which tree a window holds", async () => {
     await saveTreeIdForWindow(1, TREE_A);
 
@@ -334,7 +334,7 @@ describe("tree ids per window", () => {
     expect(await loadTreeIdForWindow(2)).toBeUndefined();
   });
 
-  it("lists every window’s tree id, and forgets a removed one", async () => {
+  it("lists every window’s tree ID, and forgets a removed one", async () => {
     await saveTreeIdForWindow(1, TREE_A);
     await saveTreeIdForWindow(2, TREE_B);
 
@@ -345,7 +345,7 @@ describe("tree ids per window", () => {
 });
 
 describe("planLegacyTreeMigration", () => {
-  it("moves each legacy tree to a fresh tree id, carrying its pending-removal mark along", () => {
+  it("moves each legacy tree to a fresh tree ID, carrying its pending-removal mark along", () => {
     const ids = [TREE_A, TREE_B];
     const plan = planLegacyTreeMigration(
       new Map([

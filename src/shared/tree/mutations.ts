@@ -34,7 +34,7 @@ export function addTab(
   // Already in the tree—e.g. a startup reconciliation (see
   // `restoreTree`/`initializeAllWindows`) picked it up before the
   // `onCreated` handler that’s adding it got a chance to run. Adding it
-  // again would duplicate its id in `rootIds`/`childIds`.
+  // again would duplicate its ID in `rootIds`/`childIds`.
   if (tree.nodes[input.id] !== undefined) {
     return tree;
   }
@@ -118,7 +118,7 @@ export function removeTab(tree: TreeState, id: number): TreeState {
 
   const parent = nodes[target.parentId];
   if (parent === undefined) {
-    // The parent id doesn’t resolve to a node (data inconsistency); fall
+    // The parent ID doesn’t resolve to a node (data inconsistency); fall
     // back to promoting the children to root, appended at the end.
     return { nodes, rootIds: [...tree.rootIds, ...target.childIds] };
   }
@@ -185,10 +185,10 @@ export function updateTab(
 }
 
 /**
- * Rename a tab’s id in place, keeping its position, parent, and children
+ * Rename a tab’s ID in place, keeping its position, parent, and children
  * untouched—for `chrome.tabs.onReplaced`, which Chrome fires instead of a
  * remove/create pair when a tab’s underlying process is swapped for a new
- * one with a new id (notably when a discarded tab is reloaded).
+ * one with a new ID (notably when a discarded tab is reloaded).
  */
 export function replaceTabId(
   tree: TreeState,

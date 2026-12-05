@@ -3,8 +3,8 @@ import { flattenDepthFirst } from "./queries";
 import type { TreeState } from "./types";
 
 /**
- * A window’s saved tree, identified by `id`—a tree id (see
- * `WINDOW_TREE_KEY_PREFIX`) for a saved tree, or a stringified window id for
+ * A window’s saved tree, identified by `id`—a tree ID (see
+ * `WINDOW_TREE_KEY_PREFIX`) for a saved tree, or a stringified window ID for
  * a window within one backup snapshot—along with when it was last saved (see
  * `StoredTree`), used to prefer a more recently saved candidate when two
  * score close to each other (see `SCORE_TIE_EPSILON`). `incognito` marks an
@@ -91,7 +91,7 @@ function scoreCandidate(
 
 /**
  * Match saved windows to the windows actually open at startup, since window
- * ids (like tab ids) don’t survive a browser restart.
+ * IDs (like tab IDs) don’t survive a browser restart.
  *
  * Windows are paired by tab URL overlap, greedily taking the
  * highest-overlap pairs first. An actual window with no good match (or no
@@ -148,7 +148,7 @@ export function matchWindows(
   // near-tie should mean.
   //
   // `savedId` is only a final, deterministic tiebreak below, carrying no
-  // meaning of its own: a tree id is random, and a window id isn’t stable
+  // meaning of its own: a tree ID is random, and a window ID isn’t stable
   // across browser restarts, so neither says which is newer.
   // For saved trees it’s practically never reached (two candidates sharing
   // the exact same `savedAt` millisecond); for windows within one backup
@@ -161,7 +161,7 @@ export function matchWindows(
   // check can rank A before B, B before C, yet C before A—`Array.sort` isn’t
   // required to produce any particular result once a comparator does that.
   // Flooring each score into its bucket first, then comparing
-  // (bucket, savedAt, id) tuples, can’t run into that—it’s an ordinary
+  // (bucket, savedAt, ID) tuples, can’t run into that—it’s an ordinary
   // lexicographic order.
   candidates.sort((a, b) => {
     const bucketDiff =

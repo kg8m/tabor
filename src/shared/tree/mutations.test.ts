@@ -65,7 +65,7 @@ describe("addTab", () => {
     expect(result.nodes[1]?.audible).toBe(true);
   });
 
-  it("adds as a root instead of becoming its own parent when parentId equals its own id", () => {
+  it("adds as a root instead of becoming its own parent when parentId equals its own ID", () => {
     const tree: TreeState = { nodes: {}, rootIds: [] };
 
     const result = addTab(
@@ -88,7 +88,7 @@ describe("addTab", () => {
     expect(result.nodes[1]?.childIds).toEqual([]);
   });
 
-  it("does nothing when a tab with the given id is already in the tree", () => {
+  it("does nothing when a tab with the given ID is already in the tree", () => {
     // e.g. a startup reconciliation already picked up this tab before the
     // onCreated handler for it got a chance to run.
     const parent = createNode({ id: 1, childIds: [2] });
@@ -139,7 +139,7 @@ describe("addTab", () => {
     expect(result.nodes[2]?.parentId).toBeNull();
   });
 
-  it("adds a tab as a new root when the given parent id does not exist", () => {
+  it("adds a tab as a new root when the given parent ID does not exist", () => {
     const tree: TreeState = { nodes: {}, rootIds: [] };
 
     const result = addTab(
@@ -161,7 +161,7 @@ describe("addTab", () => {
     expect(result.nodes[1]?.parentId).toBeNull();
   });
 
-  it("keeps a pinned tab independent from the tree, ignoring the given parent id", () => {
+  it("keeps a pinned tab independent from the tree, ignoring the given parent ID", () => {
     const parent = createNode({ id: 1 });
     const tree: TreeState = { nodes: { 1: parent }, rootIds: [1] };
 
@@ -302,7 +302,7 @@ describe("removeTab", () => {
     expect(result.nodes[2]).toBeUndefined();
   });
 
-  it("returns the tree unchanged when the given id doesn’t exist", () => {
+  it("returns the tree unchanged when the given ID doesn’t exist", () => {
     const a = createNode({ id: 1 });
     const tree: TreeState = { nodes: { 1: a }, rootIds: [1] };
 
@@ -345,7 +345,7 @@ describe("updateTab", () => {
     expect(result.rootIds).toEqual([1]);
   });
 
-  it("returns the tree unchanged when the given id doesn’t exist", () => {
+  it("returns the tree unchanged when the given ID doesn’t exist", () => {
     const a = createNode({ id: 1 });
     const tree: TreeState = { nodes: { 1: a }, rootIds: [1] };
 
@@ -467,7 +467,7 @@ describe("replaceTabId", () => {
     expect(result.nodes[100]?.suspended).toBe(true);
   });
 
-  it("returns the tree unchanged when the old id doesn’t exist", () => {
+  it("returns the tree unchanged when the old ID doesn’t exist", () => {
     const a = createNode({ id: 1 });
     const tree: TreeState = { nodes: { 1: a }, rootIds: [1] };
 
@@ -476,7 +476,7 @@ describe("replaceTabId", () => {
     expect(result).toEqual(tree);
   });
 
-  it("returns the tree unchanged when the new id is already in use", () => {
+  it("returns the tree unchanged when the new ID is already in use", () => {
     const a = createNode({ id: 1 });
     const b = createNode({ id: 2 });
     const tree: TreeState = { nodes: { 1: a, 2: b }, rootIds: [1, 2] };
@@ -613,7 +613,7 @@ describe("reorderFromNativeMove", () => {
     expect(result).toEqual(tree);
   });
 
-  it("returns the tree unchanged when the given id doesn’t exist", () => {
+  it("returns the tree unchanged when the given ID doesn’t exist", () => {
     const a = createNode({ id: 1 });
     const tree: TreeState = { nodes: { 1: a }, rootIds: [1] };
 
@@ -641,7 +641,7 @@ describe("reorderFromNativeMove", () => {
 });
 
 describe("reorderFromPinnedChange", () => {
-  it("returns the tree unchanged when the given id doesn’t exist", () => {
+  it("returns the tree unchanged when the given ID doesn’t exist", () => {
     const a = createNode({ id: 1 });
     const tree: TreeState = { nodes: { 1: a }, rootIds: [1] };
 
@@ -784,7 +784,7 @@ describe("moveNode", () => {
     expect(result).toEqual(tree);
   });
 
-  it("returns the tree unchanged when the given id doesn’t exist", () => {
+  it("returns the tree unchanged when the given ID doesn’t exist", () => {
     const a = createNode({ id: 1 });
     const tree: TreeState = { nodes: { 1: a }, rootIds: [1] };
 

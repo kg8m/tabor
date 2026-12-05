@@ -81,7 +81,7 @@ export function matchStraggler(
 
 /**
  * Reconcile a saved tree with the tabs actually open at startup, matching
- * them up by URL order (tab ids change across browser restarts).
+ * them up by URL order (tab IDs change across browser restarts).
  *
  * Saved nodes with no matching actual tab are dropped, promoting their
  * children (same rule as `removeTab`). Actual tabs with no matching saved

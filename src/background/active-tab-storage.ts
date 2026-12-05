@@ -5,7 +5,7 @@ function getActiveTabStorageKey(windowId: number): string {
 }
 
 /**
- * Persists the active tab id per window to `chrome.storage.session`, so a
+ * Persists the active tab ID per window to `chrome.storage.session`, so a
  * service worker cold-starting mid-session (see `reloadFromStorage`) can
  * recover which tab was active *before* whichever event woke it up—rather
  * than only being able to query the live, already-moved-on current state,
@@ -29,7 +29,7 @@ export async function savePersistedActiveTabId(
 }
 
 /**
- * Load the active tab id persisted by `savePersistedActiveTabId`, or
+ * Load the active tab ID persisted by `savePersistedActiveTabId`, or
  * `undefined` if none was saved.
  */
 export async function loadPersistedActiveTabId(

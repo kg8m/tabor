@@ -17,7 +17,7 @@ export interface ToggleCollapsedMessage {
  */
 export interface MoveNodeMessage {
   type: "moveNode";
-  // A single tab id for a single-node drag, or several for dragging a
+  // A single tab ID for a single-node drag, or several for dragging a
   // multi-selection together.
   tabIds: number[];
   target: DropTarget;

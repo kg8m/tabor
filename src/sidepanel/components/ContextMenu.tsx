@@ -60,12 +60,12 @@ interface ContextMenuProps {
    */
   treeIds: number[];
   /**
-   * Every tab id in the current window (pinned and unpinned), used to derive
+   * Every tab ID in the current window (pinned and unpinned), used to derive
    * “Suspend other tab(s)”’s target set.
    */
   allTabIds: number[];
   /**
-   * Every unpinned tab id in the current window, used to derive “Suspend
+   * Every unpinned tab ID in the current window, used to derive “Suspend
    * other unpinned tab(s)”’s target set.
    */
   unpinnedTabIds: number[];
@@ -141,7 +141,7 @@ export function ContextMenu({
   const menuReference = useRef<HTMLDivElement>(null);
   // `"targets"` confirms closing just the right-clicked tab(s); `"tree"`
   // confirms closing them together with all of their descendants. Tracked as
-  // which id list to close (rather than two separate booleans) since only
+  // which ID list to close (rather than two separate booleans) since only
   // one confirmation can be in progress at a time.
   const [closeConfirmation, setCloseConfirmation] = useState<
     "targets" | "tree" | null
@@ -154,7 +154,7 @@ export function ContextMenu({
   const [suspendOthersConfirmation, setSuspendOthersConfirmation] = useState<
     "all" | "unpinned" | null
   >(null);
-  // Which id list and wording the suspend-others confirmation step is
+  // Which ID list and wording the suspend-others confirmation step is
   // currently showing for. Meaningless while `suspendOthersConfirmation` is
   // `null`, i.e. before that step is ever shown.
   const suspendOthersTargetIds =
@@ -287,7 +287,7 @@ export function ContextMenu({
       // Moved one at a time, not as a single `chrome.tabs.move(ids, ...)`
       // batch—see the same call in `syncNativeOrder`
       // (`src/background/index.ts`) for why: given an array, Chrome doesn’t
-      // reliably land every id in the destination window, which silently
+      // reliably land every ID in the destination window, which silently
       // drops it from `noteTreeMoveAttached`’s batch and leaves the whole
       // move flattened once the safety timeout gives up on it.
       if (targetWindowId === "new") {

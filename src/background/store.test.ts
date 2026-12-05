@@ -14,7 +14,7 @@ import {
 } from "./store";
 
 describe("deleteWindow / isDeletedWindow / clearDeletedWindow", () => {
-  it("marks a window id as deleted", () => {
+  it("marks a window ID as deleted", () => {
     const windowId = 101;
 
     deleteWindow(windowId);
@@ -44,7 +44,7 @@ describe("deleteWindow / isDeletedWindow / clearDeletedWindow", () => {
     expect(getTreeId(windowId)).toBeUndefined();
   });
 
-  it("clearDeletedWindow un-marks a window id previously passed to deleteWindow", () => {
+  it("clearDeletedWindow un-marks a window ID previously passed to deleteWindow", () => {
     const windowId = 103;
     deleteWindow(windowId);
 
@@ -53,7 +53,7 @@ describe("deleteWindow / isDeletedWindow / clearDeletedWindow", () => {
     expect(isDeletedWindow(windowId)).toBe(false);
   });
 
-  it("doesn’t mark other window ids as deleted", () => {
+  it("doesn’t mark other window IDs as deleted", () => {
     const deletedWindowId = 104;
     const otherWindowId = 105;
 
@@ -62,7 +62,7 @@ describe("deleteWindow / isDeletedWindow / clearDeletedWindow", () => {
     expect(isDeletedWindow(otherWindowId)).toBe(false);
   });
 
-  it("reports a window id that was never deleted as not deleted", () => {
+  it("reports a window ID that was never deleted as not deleted", () => {
     expect(isDeletedWindow(106)).toBe(false);
   });
 

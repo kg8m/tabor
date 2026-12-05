@@ -16,7 +16,7 @@ interface PendingTreeMove {
   // the source tree at registration time—so reparenting reproduces their
   // original relative order once they land.
   orderedIds: number[];
-  // Each id’s parent among this same moving set—or `null` if it should
+  // Each ID’s parent among this same moving set—or `null` if it should
   // land as a root (it had no parent, or its parent isn’t part of this
   // move).
   parentIds: Map<number, number | null>;

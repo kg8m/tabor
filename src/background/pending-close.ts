@@ -9,7 +9,7 @@ import { getActiveTabId, getPreviousActiveTabId, getTree } from "./store";
 const NATIVE_BATCH_DEBOUNCE_MS = 50;
 
 // A registered batch (see `registerPendingClose`) normally flushes the
-// moment every expected id has been seen; this just bounds how long a batch
+// moment every expected ID has been seen; this just bounds how long a batch
 // can linger if, for whatever reason, some expected `onRemoved` never
 // arrives.
 const REGISTERED_BATCH_SAFETY_TIMEOUT_MS = 500;
@@ -67,7 +67,7 @@ export function registerPendingClose(windowId: number, tabIds: number[]): void {
   const existing = pendingBatches.get(windowId);
   if (existing !== undefined) {
     // A batch for this window is already pending — either an earlier
-    // registration awaiting its `onRemoved` events (merge the new ids in),
+    // registration awaiting its `onRemoved` events (merge the new IDs in),
     // or a native one already under way (leave its snapshot as-is; it’ll
     // resolve on its own debounce).
     if (existing.expectedIds !== null) {
@@ -133,7 +133,7 @@ export function noteTabRemoved(windowId: number, tabId: number): void {
 }
 
 /**
- * Flushes a registered batch once every expected id has been seen, or
+ * Flushes a registered batch once every expected ID has been seen, or
  * extends an unregistered one’s debounce window to keep coalescing a burst
  * of native `onRemoved` events into one decision.
  */

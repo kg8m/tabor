@@ -15,11 +15,11 @@
  * `tabor:windowTree:<treeId>` → `StoredTree`, one per window’s tree. Written
  * on every tree change (see `shared/tree/storage.ts`).
  *
- * Keyed by a tree id of its own (a UUID, see `createTreeId`) rather than by
- * window id: window ids aren’t stable across browser restarts, and nothing
- * guarantees a new window’s id won’t match one a closed window’s saved tree
+ * Keyed by a tree ID of its own (a UUID, see `createTreeId`) rather than by
+ * window ID: window IDs aren’t stable across browser restarts, and nothing
+ * guarantees a new window’s ID won’t match one a closed window’s saved tree
  * was last known by. A window
- * matched to a saved tree takes over that tree’s id (see
+ * matched to a saved tree takes over that tree’s ID (see
  * `initializeAllWindows`), so the tree stays under the same key for as long
  * as it exists. Which window currently holds which tree is tracked
  * separately, in `TREE_ID_KEY_PREFIX`. An incognito window’s tree is marked
@@ -93,7 +93,7 @@ export const SESSION_RECONCILED_KEY = "tabor:session:reconciled";
 export const NORMAL_WINDOWS_GAP_KEY = "tabor:session:normalWindowsGapPending";
 
 /**
- * `tabor:session:activeTab:<windowId>` → active tab id, read back after an
+ * `tabor:session:activeTab:<windowId>` → active tab ID, read back after an
  * idle-wake restart (see `background/active-tab-storage.ts`). Not removed
  * when its window closes; each entry is a single number and the whole area
  * is cleared on restart anyway.
@@ -101,9 +101,9 @@ export const NORMAL_WINDOWS_GAP_KEY = "tabor:session:normalWindowsGapPending";
 export const ACTIVE_TAB_KEY_PREFIX = "tabor:session:activeTab:";
 
 /**
- * `tabor:session:treeId:<windowId>` → the tree id (see
+ * `tabor:session:treeId:<windowId>` → the tree ID (see
  * `WINDOW_TREE_KEY_PREFIX`) of the tree that open window currently holds.
- * Keyed by window id, which—unlike across restarts—is never reused within a
+ * Keyed by window ID, which—unlike across restarts—is never reused within a
  * session. Removed once the window closes, which is what makes its tree a
  * closed window’s saved tree. Read back after an idle-wake restart (see
  * `reloadFromStorage`) and by the side panel to find its own window’s tree.
@@ -120,7 +120,7 @@ const TREE_ID_PATTERN =
   /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/;
 
 /**
- * `value` as a number if it’s made up only of digits (e.g. a window id or
+ * `value` as a number if it’s made up only of digits (e.g. a window ID or
  * timestamp in a key suffix)—`undefined` otherwise, so a malformed or
  * foreign key is skipped rather than being read back as `NaN` (or as `0`,
  * which is what `Number("")` gives).
@@ -130,7 +130,7 @@ export function parseNonNegativeInteger(value: string): number | undefined {
 }
 
 /**
- * `value` as-is if it’s shaped like a tree id (a UUID, see
+ * `value` as-is if it’s shaped like a tree ID (a UUID, see
  * `createTreeId`)—`undefined` otherwise.
  */
 export function parseTreeId(value: string): string | undefined {
@@ -154,7 +154,7 @@ export function extractSuffix<T>(
  * parsed suffix to its full key.
  *
  * Uses `getKeys()` rather than `get(null)`, so callers that only need keys
- * (or ids/timestamps) don’t read every stored value—including every backup
+ * (or IDs/timestamps) don’t read every stored value—including every backup
  * snapshot’s full tree—just to throw them away.
  */
 export async function loadKeysBySuffix<T>(

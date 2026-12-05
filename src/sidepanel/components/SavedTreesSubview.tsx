@@ -67,7 +67,7 @@ async function loadOrphanedTrees(): Promise<OrphanedTree[]> {
  * for a long time.
  *
  * Reads storage directly, like `BackupHistorySubview`, and reloads whenever a
- * saved tree, pending-removal mark, or window’s tree-id record changes, so
+ * saved tree, pending-removal mark, or window’s tree-ID record changes, so
  * the list stays current both after a removal here and as windows
  * open/close meanwhile. Removal
  * itself goes through the background service worker (`removeSavedTrees`),

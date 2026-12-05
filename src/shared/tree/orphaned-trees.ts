@@ -1,5 +1,5 @@
 /**
- * The tree ids among `savedTreeIds` that no currently open window holds
+ * The tree IDs among `savedTreeIds` that no currently open window holds
  * (`heldTreeIds`)—saved trees left behind by windows that have since
  * closed. Most of these are still waiting to be matched to a window reopened
  * later (see `initializeAllWindows`), and one with parent/child structure

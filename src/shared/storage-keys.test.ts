@@ -78,12 +78,12 @@ describe("selectMalformedKeys", () => {
     ).toEqual([]);
   });
 
-  it("selects keys whose suffix isn’t a tree id under a tree-id prefix", () => {
+  it("selects keys whose suffix isn’t a tree ID under a tree-ID prefix", () => {
     expect(
       selectMalformedKeys([
         "tabor:windowTree:abc",
         "tabor:windowTree:",
-        // A legacy, window-id mark: migrated before anything prunes (see
+        // A legacy, window-ID mark: migrated before anything prunes (see
         // `migrateLegacyTrees`), so any left over is clutter.
         "tabor:pendingTreeRemoval:1",
       ]),

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 /**
- * The id of the window this side panel is attached to.
+ * The ID of the window this side panel is attached to.
  */
 export function useWindowId(): number | undefined {
   const [windowId, setWindowId] = useState<number>();

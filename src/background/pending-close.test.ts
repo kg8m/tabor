@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 describe("noteTabRemoved / settlePendingClose (native close, not registered)", () => {
-  it("focuses the closed tab’s sibling even when Chrome’s own onActivated for its replacement already overwrote the active tab id", async () => {
+  it("focuses the closed tab’s sibling even when Chrome’s own onActivated for its replacement already overwrote the active tab ID", async () => {
     // B is active, then Chrome fires `tabs.onActivated` for its own
     // replacement pick (A) before `tabs.onRemoved` for B arrives—this is
     // what actually happens when B is closed natively while active.
@@ -60,7 +60,7 @@ describe("noteTabRemoved / settlePendingClose (native close, not registered)", (
 });
 
 describe("registerPendingClose (Tabor-initiated close)", () => {
-  it("focuses the closed tab’s sibling using the active id captured at registration time", async () => {
+  it("focuses the closed tab’s sibling using the active ID captured at registration time", async () => {
     setActiveTabId(WINDOW_ID, 2);
 
     registerPendingClose(WINDOW_ID, [2]);

@@ -123,11 +123,11 @@ describe("matchWindows", () => {
     expect(result[0]?.savedId).toBe("100");
   });
 
-  it("breaks a tied score by preferring the more recently *saved* window, not array order or id", () => {
+  it("breaks a tied score by preferring the more recently *saved* window, not array order or ID", () => {
     const saved: SavedWindow[] = [
-      // First in array, and the id that sorts first—both deliberately wrong
+      // First in array, and the ID that sorts first—both deliberately wrong
       // signals to win on, so this catches a tie-break that falls back to
-      // array/insertion order or to id instead of `savedAt`.
+      // array/insertion order or to ID instead of `savedAt`.
       savedWindow("a", ["https://a.com", "https://b.com"], 1000),
       savedWindow("b", ["https://a.com", "https://b.com"], 2000),
     ];
@@ -140,7 +140,7 @@ describe("matchWindows", () => {
     expect(result[0]?.savedId).toBe("b");
   });
 
-  it("breaks a tie on both score and `savedAt` by id, regardless of array order", () => {
+  it("breaks a tie on both score and `savedAt` by ID, regardless of array order", () => {
     const actual: ActualWindow[] = [
       actualWindow(1, "https://a.com", "https://b.com"),
     ];
@@ -168,8 +168,8 @@ describe("matchWindows", () => {
 
     const saved: SavedWindow[] = [
       // Older save, a hair higher raw score (91/100 shared urls plus 9
-      // stray ones, ratio 91/109 ≈ 0.835)—and the id that sorts first, so
-      // recency must come from `savedAt`, not from the id tie-break.
+      // stray ones, ratio 91/109 ≈ 0.835)—and the ID that sorts first, so
+      // recency must come from `savedAt`, not from the ID tie-break.
       {
         id: "a",
         savedAt: 1000,

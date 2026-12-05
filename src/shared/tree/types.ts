@@ -38,7 +38,7 @@ export interface OriginalPage {
 }
 
 /**
- * The full tree for one window: every node keyed by tab id, plus the ids of
+ * The full tree for one window: every node keyed by tab ID, plus the IDs of
  * its root-level nodes in display order.
  */
 export interface TreeState {

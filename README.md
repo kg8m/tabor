@@ -26,7 +26,7 @@ Chrome and Vivaldi are the only officially supported browsers, but it may also w
   browser restart, once its session has expired), its row keeps showing that page, and activating it takes it back
   there, one tab at a time so a service remembering where to return to after logging in keeps each tab’s own page
 - The tree’s order stays in sync with the native tab bar in both directions
-- Tree state persists across browser restarts (tabs and windows are re-matched by URL, since their ids change) and is
+- Tree state persists across browser restarts (tabs and windows are re-matched by URL, since their IDs change) and is
   periodically backed up, with a history view to preview and restore an earlier snapshot
 - A “Closed windows” view listing the trees saved for windows that aren’t currently open, to preview or remove them by
   hand

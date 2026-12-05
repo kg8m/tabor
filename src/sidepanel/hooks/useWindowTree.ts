@@ -18,7 +18,7 @@ export interface WindowTree {
   tree: TreeState;
   // True until this window’s tree is actually found in storage. A window
   // always has at least one tab, so a saved tree is never genuinely empty—
-  // no tree id recorded for this window yet, or no tree saved under it yet,
+  // no tree ID recorded for this window yet, or no tree saved under it yet,
   // therefore means the background hasn’t finished (re)initializing this
   // window (e.g. right after a browser restart), not that it has no tabs.
   isLoading: boolean;
@@ -38,7 +38,7 @@ function getLoadingSnapshot(): WindowTree {
 
 /**
  * An external store (for `useSyncExternalStore`) over one window’s tree in
- * `chrome.storage.local`, found via the tree id recorded for the window in
+ * `chrome.storage.local`, found via the tree ID recorded for the window in
  * `chrome.storage.session` (see `TREE_ID_KEY_PREFIX`)—and followed to a new
  * one whenever that changes, e.g. when the background matches the window to
  * a saved tree. `snapshot` is a plain mutable variable rather than React
@@ -56,7 +56,7 @@ function createWindowTreeStore(windowId: number): {
     subscribe(onStoreChange) {
       let treeId: string | undefined;
       // Bumped whenever `treeId` changes or a change to its tree arrives, so
-      // a `loadTree` resolving late—for a tree id this window has since
+      // a `loadTree` resolving late—for a tree ID this window has since
       // moved off of, or with a value older than that change—can’t
       // overwrite the newer snapshot. No guard needed against this
       // subscription being torn down, though: each `windowId` gets its own

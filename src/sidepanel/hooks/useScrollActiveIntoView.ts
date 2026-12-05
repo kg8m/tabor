@@ -31,7 +31,7 @@ export function useScrollActiveIntoView(
       block: "nearest",
       behavior: shouldReduceMotion ? "instant" : "smooth",
     });
-    // Re-run not just when the active tab id changes, but also when its row
+    // Re-run not just when the active tab ID changes, but also when its row
     // actually appears in the tree: e.g. right after Ctrl+T, the browser
     // can fire onActivated for the new tab before the side panel’s tree
     // (synced separately via chrome.storage) has caught up and rendered

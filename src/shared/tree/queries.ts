@@ -1,7 +1,7 @@
 import type { TabNode, TreeState } from "./types";
 
 /**
- * Look up a node by id, or `undefined` if it’s not (or no longer) in the
+ * Look up a node by ID, or `undefined` if it’s not (or no longer) in the
  * tree.
  */
 export function getNode(tree: TreeState, id: number): TabNode | undefined {
@@ -144,7 +144,7 @@ export function flattenDepthFirst(
 }
 
 /**
- * The tab id order the native tab bar should be kept in sync with,
+ * The tab ID order the native tab bar should be kept in sync with,
  * derived from the tree’s depth-first order.
  */
 export function getNativeOrder(tree: TreeState): number[] {

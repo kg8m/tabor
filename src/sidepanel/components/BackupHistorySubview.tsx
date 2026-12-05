@@ -40,8 +40,8 @@ export function BackupHistorySubview({
     null,
   );
   // Used (via `matchWindows`, below) to find which of a backup’s saved
-  // windows is actually this one: a backup’s own window ids can’t be looked
-  // up directly, since—like tab ids—they don’t survive a browser restart.
+  // windows is actually this one: a backup’s own window IDs can’t be looked
+  // up directly, since—like tab IDs—they don’t survive a browser restart.
   const [actualTabs, setActualTabs] = useState<ActualTab[] | undefined>(
     undefined,
   );

@@ -46,7 +46,7 @@ export interface DragAndDrop {
  * the whole selection together; dragging an unselected node moves just that
  * one, regardless of what else happens to be selected.
  *
- * The dragged tab’s id is tracked in state rather than read back from
+ * The dragged tab’s ID is tracked in state rather than read back from
  * `DataTransfer` during `dragover`, since browsers don’t expose the dragged
  * data until the actual `drop`.
  */

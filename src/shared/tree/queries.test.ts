@@ -34,12 +34,12 @@ function createSampleTree(): TreeState {
 }
 
 describe("getNode", () => {
-  it("returns the node with the given id", () => {
+  it("returns the node with the given ID", () => {
     const tree = createSampleTree();
     expect(getNode(tree, 3)?.id).toBe(3);
   });
 
-  it("returns undefined for an unknown id", () => {
+  it("returns undefined for an unknown ID", () => {
     const tree = createSampleTree();
     expect(getNode(tree, 999)).toBeUndefined();
   });
@@ -56,7 +56,7 @@ describe("getChildren", () => {
     expect(getChildren(tree, 3)).toEqual([]);
   });
 
-  it("returns an empty array for an unknown id", () => {
+  it("returns an empty array for an unknown ID", () => {
     const tree = createSampleTree();
     expect(getChildren(tree, 999)).toEqual([]);
   });
@@ -179,7 +179,7 @@ describe("flattenDepthFirst", () => {
 });
 
 describe("getNativeOrder", () => {
-  it("returns the tab ids in depth-first order", () => {
+  it("returns the tab IDs in depth-first order", () => {
     const tree = createSampleTree();
     expect(getNativeOrder(tree)).toEqual([1, 2, 3, 4, 5]);
   });

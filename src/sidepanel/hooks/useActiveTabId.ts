@@ -21,7 +21,7 @@ function getUndefinedSnapshot(): undefined {
 }
 
 /**
- * An external store (for `useSyncExternalStore`) over the active tab id of
+ * An external store (for `useSyncExternalStore`) over the active tab ID of
  * one window. `activeTabId` is a plain mutable variable rather than React
  * state—`useSyncExternalStore` requires `getSnapshot` to keep returning the
  * very same value until the store actually changes, so the update has to
@@ -78,7 +78,7 @@ function createActiveTabIdStore(windowId: number): {
 }
 
 /**
- * The id of the currently active tab in the given window, kept live via
+ * The ID of the currently active tab in the given window, kept live via
  * `chrome.tabs.onActivated`.
  *
  * Used to hide the suspend button for the active tab: `chrome.tabs.discard`

@@ -76,7 +76,7 @@ export function unwrapStoredTree(value: unknown): StoredTree {
 }
 
 /**
- * A new, unique id for a window’s tree (see `WINDOW_TREE_KEY_PREFIX`).
+ * A new, unique ID for a window’s tree (see `WINDOW_TREE_KEY_PREFIX`).
  */
 export function createTreeId(): string {
   return crypto.randomUUID();
@@ -208,7 +208,7 @@ export async function clearPendingRemoval(treeId: string): Promise<void> {
 }
 
 /**
- * Every tree id currently marked pending removal, with the timestamp it was
+ * Every tree ID currently marked pending removal, with the timestamp it was
  * first marked at (see `markPendingRemoval`).
  */
 export async function loadPendingRemovals(): Promise<Map<string, number>> {
@@ -220,7 +220,7 @@ export async function loadPendingRemovals(): Promise<Map<string, number>> {
 }
 
 /**
- * Load every saved tree, keyed by tree id—whether an open window holds it
+ * Load every saved tree, keyed by tree ID—whether an open window holds it
  * or not (see `loadTreeIdsByWindowId`).
  */
 export async function loadAllTrees(): Promise<Map<string, StoredTree>> {
@@ -243,7 +243,7 @@ export async function saveTreeIdForWindow(
 }
 
 /**
- * The id of the tree `windowId` holds, or `undefined` if it hasn’t been
+ * The ID of the tree `windowId` holds, or `undefined` if it hasn’t been
  * assigned one yet (e.g. the background hasn’t initialized it yet).
  */
 export async function loadTreeIdForWindow(
@@ -263,7 +263,7 @@ export async function removeTreeIdForWindow(windowId: number): Promise<void> {
 }
 
 /**
- * Every window currently recorded as holding a tree, with that tree’s id.
+ * Every window currently recorded as holding a tree, with that tree’s ID.
  */
 export async function loadTreeIdsByWindowId(): Promise<Map<number, string>> {
   const treeIds = await loadValuesBySuffix(
@@ -276,12 +276,12 @@ export async function loadTreeIdsByWindowId(): Promise<Map<number, string>> {
 
 /**
  * What `migrateLegacyTrees` should write and remove, given the legacy trees
- * (keyed by the window id they were saved under) and pending-removal marks
+ * (keyed by the window ID they were saved under) and pending-removal marks
  * currently in storage. Pure, so it can be tested without `chrome.storage`;
  * `createId` is injectable for the same reason.
  *
- * Each legacy tree moves to a fresh tree id, carrying its pending-removal
- * mark along if it has one, and `treeIdsByLegacyWindowId` reports which id
+ * Each legacy tree moves to a fresh tree ID, carrying its pending-removal
+ * mark along if it has one, and `treeIdsByLegacyWindowId` reports which ID
  * each one got. Every legacy key—including a mark whose tree is already
  * gone—is removed.
  */
@@ -317,12 +317,12 @@ export function planLegacyTreeMigration(
 }
 
 /**
- * Moves trees saved under their window id (`LEGACY_TREE_KEY_PREFIX`) to
- * tree ids of their own (`WINDOW_TREE_KEY_PREFIX`), along with their
+ * Moves trees saved under their window ID (`LEGACY_TREE_KEY_PREFIX`) to
+ * tree IDs of their own (`WINDOW_TREE_KEY_PREFIX`), along with their
  * pending-removal marks. A no-op once nothing is left to migrate, so it’s
  * safe to call on every startup.
  *
- * A legacy tree saved under the id of a window that’s open right now (e.g.
+ * A legacy tree saved under the ID of a window that’s open right now (e.g.
  * this runs after an in-place extension update, before any restart) is
  * recorded as that window’s tree, so it keeps it without needing to be
  * matched by URL again.

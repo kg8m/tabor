@@ -131,7 +131,7 @@ async function assignTreeId(windowId: number, treeId: string): Promise<void> {
 }
 
 /**
- * Persists a window’s tree under the id of the tree it holds, assigning it a
+ * Persists a window’s tree under the ID of the tree it holds, assigning it a
  * fresh one first if it doesn’t hold one yet (e.g. an event for a brand-new
  * window arriving before `initializeWindow` has run for it).
  */
@@ -280,7 +280,7 @@ const enqueue = (() => {
 
 /**
  * Bounds how long `handleTabMoved` suppresses reconciling the tree from a
- * window’s native tab order, keyed by window id, after `syncNativeOrder`
+ * window’s native tab order, keyed by window ID, after `syncNativeOrder`
  * moves tabs there itself.
  *
  * `chrome.tabs.move` given an array only actually dispatches its
@@ -393,7 +393,7 @@ async function queryTabsWithResolvedUrls(
  * already running, so `windows.onCreated` fires instead of
  * `runtime.onStartup`, or a closed window being reopened), and that saved
  * parent/child structure is only findable by content—nothing ties this
- * brand-new window to it yet. A match hands this window that tree’s id (see
+ * brand-new window to it yet. A match hands this window that tree’s ID (see
  * `WINDOW_TREE_KEY_PREFIX`); otherwise it gets a fresh one.
  *
  * Waits for its own tab creation to settle first (see
@@ -509,7 +509,7 @@ async function initializeWindow(
     restoreTree(savedTree, actualTabs, session),
   );
 
-  // Takes over the matched tree’s id, so it stays saved under the same key.
+  // Takes over the matched tree’s ID, so it stays saved under the same key.
   const treeId = match?.savedId ?? ownTreeId ?? createTreeId();
   setTree(windowId, tree);
   setRestoreSession(windowId, session);
@@ -546,8 +546,8 @@ const PENDING_REMOVAL_GRACE_MS = 365 * 24 * 60 * 60 * 1000;
 
 /**
  * Initialize every window at browser startup, matching saved windows to
- * actual windows by tab URL overlap first (window ids don’t survive a
- * restart, so we can’t just look up each window’s tree by id).
+ * actual windows by tab URL overlap first (window IDs don’t survive a
+ * restart, so we can’t just look up each window’s tree by ID).
  *
  * Waits for tab creation to settle first (see `waitForTabCreationToSettle`),
  * since Chrome’s own session restore recreates each previously open tab
@@ -711,8 +711,8 @@ async function initializeAllWindows(excludeTabId?: number): Promise<void> {
         { isIncognito: actualWindow.incognito },
       );
 
-      // A matched window takes over its saved tree’s id, so the tree stays
-      // saved under the same key. An unmatched one keeps the tree id it
+      // A matched window takes over its saved tree’s ID, so the tree stays
+      // saved under the same key. An unmatched one keeps the tree ID it
       // already holds (e.g. during a normal-windows gap), unless another
       // window was just matched to that tree, and otherwise gets a fresh one.
       const heldTreeId = getTreeId(actualWindow.windowId);
@@ -884,14 +884,14 @@ async function markReconciledThisBrowserSession(): Promise<void> {
  * obviously “correct” set of windows to restore. A window mid-close (its
  * tabs’ own `onRemoved`/`onUpdated` events still working through `enqueue`,
  * `windows.onRemoved` itself not yet reached) has already dropped out of
- * `chrome.windows.getAll()`’s results even though this window id hasn’t
+ * `chrome.windows.getAll()`’s results even though this window ID hasn’t
  * been confirmed closed in *this* event stream yet. Filtering it out here
  * left this window absent from the in-memory store; the very next handler
  * for one of its still-in-flight events (e.g. `handleTabUpdated`) would
  * then see `getTree` fall back to an empty tree, and—having no reason to
  * suspect otherwise—save that empty tree right over its real, still-valid
  * one moments before `windows.onRemoved` finally arrived to clean it up
- * properly. A window’s tree-id record doesn’t have this race: it’s only
+ * properly. A window’s tree-ID record doesn’t have this race: it’s only
  * removed once `windows.onRemoved` has actually been processed for it, in
  * the same serialized `enqueue` order every other handler observes—so a
  * window mid-close is (correctly) still restored here, and whichever
@@ -920,7 +920,7 @@ async function reloadFromStorage(): Promise<void> {
         }
         initializedWindowIds.add(windowId);
 
-        // The *persisted* active tab id, not a fresh `chrome.tabs.query`:
+        // The *persisted* active tab ID, not a fresh `chrome.tabs.query`:
         // whichever event just woke the service worker up may itself have
         // already changed which tab is live-active (e.g. a new foreground
         // tab is active from the moment it’s created), which would make a
@@ -991,7 +991,7 @@ const ensureInitialized = (() => {
 // profile, or simply not quitting the browser app on macOS after its last
 // window closes, both keep it running—so the saved trees for those closed
 // windows are still sitting in `chrome.storage.local` under now-gone window
-// ids when the next one opens, exactly as they would be at a real
+// IDs when the next one opens, exactly as they would be at a real
 // `runtime.onStartup`.
 //
 // Backed by `chrome.storage.session`, not a plain in-memory variable: the
@@ -1230,8 +1230,8 @@ async function handleTabDetached(
 
 /**
  * Chrome fires this instead of a remove/create pair when it swaps a tab’s
- * underlying process for a new one with a new id—notably, when a discarded
- * tab is reloaded (also for prerendering/instant navigation). Rename the id
+ * underlying process for a new one with a new ID—notably, when a discarded
+ * tab is reloaded (also for prerendering/instant navigation). Rename the ID
  * in place so the tab keeps its position, parent, and children.
  */
 async function handleTabReplaced(
@@ -1535,21 +1535,21 @@ async function syncNativeOrder(
     expiresAt: Date.now() + NATIVE_ORDER_SYNC_GUARD_MS,
   });
   // Moved one at a time, not as a single `chrome.tabs.move(order, ...)`
-  // batch: given an array of ids, Chrome (like Firefox—see
+  // batch: given an array of IDs, Chrome (like Firefox—see
   // https://bugzilla.mozilla.org/show_bug.cgi?id=1323311) moves each one to
   // `index`, `index + 1`, etc. in array order without accounting for how far
-  // its *own* current position already is from that target, so an id whose
+  // its *own* current position already is from that target, so an ID whose
   // native position is far from where the rest of the array already sits
   // (e.g. a brand new tab Chrome created at the far end of the tab strip)
   // can land scattered away from its intended neighbors instead of next to
-  // them. Moving a single id at a time has no such array-relative ambiguity:
+  // them. Moving a single ID at a time has no such array-relative ambiguity:
   // each call unambiguously means “put this one tab at this index”.
   for (const [index, id] of pinnedOrder.entries()) {
     try {
       await chrome.tabs.move(id, { windowId, index });
     } catch (error) {
-      // The id no longer resolving to a real tab (e.g. the tree holding a
-      // stale id for a tab that’s since closed or moved to another window)
+      // The ID no longer resolving to a real tab (e.g. the tree holding a
+      // stale ID for a tab that’s since closed or moved to another window)
       // shouldn’t stop the rest of `pinnedOrder`/`order` from reaching their
       // own target index, which a thrown error here would otherwise skip
       // entirely.
@@ -1584,8 +1584,8 @@ async function syncNativeOrder(
  * state stays whatever it actually is now rather than reverting to the
  * backup’s.
  *
- * The backup’s own window ids can’t be looked up directly against the
- * current window: like tab ids, they don’t survive a browser restart. Used
+ * The backup’s own window IDs can’t be looked up directly against the
+ * current window: like tab IDs, they don’t survive a browser restart. Used
  * the same URL-overlap matching (`matchWindows`) startup restore already
  * relies on for the same reason, rather than assuming the backup’s
  * `windows[windowId]` entry is the right one.
