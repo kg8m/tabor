@@ -17,5 +17,14 @@ export default defineConfig({
       port: 5173,
     },
   },
+  // Extension pages the manifest doesn’t refer to, which @crxjs/vite-plugin
+  // therefore doesn’t build on its own.
+  build: {
+    rollupOptions: {
+      input: {
+        unopenable: "src/unopenable/index.html",
+      },
+    },
+  },
   plugins: [react(), crx({ manifest })],
 });

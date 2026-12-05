@@ -1,0 +1,81 @@
+@import "../shared/theme.css";
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  background: var(--tabor-bg);
+  color: var(--tabor-fg);
+}
+
+.unopenable {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 48px 24px;
+}
+
+.unopenable__title {
+  margin: 0 0 16px;
+  font-size: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.unopenable__url {
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  /* A long URL (e.g. a bookmarklet’s) would otherwise push everything
+     below it out of view. */
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.unopenable__warning {
+  color: color-mix(in srgb, #d93025 80%, currentColor);
+}
+
+.unopenable__actions {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.unopenable__button {
+  padding: 6px 14px;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.unopenable__button:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.unopenable__button--primary {
+  border-color: var(--tabor-accent);
+  background: var(--tabor-accent);
+  color: var(--tabor-bg);
+}
+
+.unopenable__button--primary:hover {
+  background: color-mix(in srgb, var(--tabor-accent) 85%, currentColor);
+}
+
+.unopenable__button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.unopenable__note {
+  margin-top: 32px;
+  font-size: 12px;
+  opacity: 0.7;
+}
