@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { NestedTab } from "./export-file";
 import {
   addImportedTab,
+  countUnopenableNestedTabs,
   flattenNestedTabs,
   type ImportedTab,
   resolveImportParentId,
+  toImportPreviewTree,
 } from "./import";
 import { createNode } from "./test-helpers";
 import type { TreeState } from "./types";
@@ -195,5 +197,65 @@ describe("addImportedTab", () => {
     const updated = addImportedTab(tree, tab, { ...imported, id: 2 }, null);
 
     expect(updated).toBe(tree);
+  });
+});
+
+describe("toImportPreviewTree", () => {
+  it("numbers the tabs from 1 depth first, keeping their tree", () => {
+    const tree = toImportPreviewTree(TABS);
+
+    expect(tree.rootIds).toEqual([1, 5]);
+    expect(
+      Object.values(tree.nodes).map((node) => [
+        node.id,
+        node.url,
+        node.parentId,
+        node.childIds,
+      ]),
+    ).toEqual([
+      [1, "a", null, [2, 4]],
+      [2, "b", 1, [3]],
+      [3, "c", 2, []],
+      [4, "d", 1, []],
+      [5, "e", null, []],
+    ]);
+  });
+
+  it("gives each node the tab’s values, expanded and unpinned", () => {
+    const tree = toImportPreviewTree([
+      createNestedTab({
+        url: "https://example.com/a",
+        title: "A",
+        favIconUrl: "https://example.com/a.ico",
+        note: "Note",
+      }),
+    ]);
+
+    expect(tree.nodes[1]).toEqual(
+      createNode({
+        id: 1,
+        url: "https://example.com/a",
+        title: "A",
+        favIconUrl: "https://example.com/a.ico",
+        note: "Note",
+      }),
+    );
+  });
+
+  it("makes no tabs into an empty tree", () => {
+    expect(toImportPreviewTree([])).toEqual({ nodes: {}, rootIds: [] });
+  });
+});
+
+describe("countUnopenableNestedTabs", () => {
+  it("counts the tabs known upfront to be unopenable, descendants included", () => {
+    const child = createNestedTab({ url: "javascript:void(0)" });
+    const tabs = [
+      createNestedTab({ url: "https://example.com/", children: [child] }),
+      createNestedTab({ url: "chrome://crash" }),
+      createNestedTab({ url: "vivaldi://settings" }),
+    ];
+
+    expect(countUnopenableNestedTabs(tabs)).toBe(2);
   });
 });

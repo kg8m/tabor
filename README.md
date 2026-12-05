@@ -30,7 +30,8 @@ Chrome and Vivaldi are the only officially supported browsers, but it may also w
   periodically backed up, with a history view to preview and restore an earlier snapshot
 - A “Closed windows” view listing the trees saved for windows that aren’t currently open, to preview or remove them by
   hand
-- Export of the window’s tabs and their tree (URL, title, favicon and note per tab) to a JSON file
+- Export of the window’s tabs and their tree (URL, title, favicon and note per tab) to a JSON file, and import of one
+  into a window, opening its tabs suspended
 - Incognito windows get their own tree too, but it’s discarded as soon as the window closes and never backed up
 - Light/dark theme following the OS’s `prefers-color-scheme`
 

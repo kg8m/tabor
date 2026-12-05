@@ -1,6 +1,7 @@
+import { getUnopenableReason } from "../unopenable-page";
 import type { NestedTab } from "./export-file";
 import { addTab } from "./mutations";
-import type { TreeState } from "./types";
+import type { TabNode, TreeState } from "./types";
 
 // Building a window’s tree out of nested tabs as they get opened one by one,
 // e.g. when importing a tree from a file (see `export-file.ts`). The tabs
@@ -132,4 +133,52 @@ export function addImportedTab(
       },
     },
   };
+}
+
+/**
+ * `tabs` as a tree, to preview what importing them would add (see
+ * `TreePreview`). The nodes get made-up IDs, numbered from 1 in the order
+ * the tabs are to be opened, as the actual tabs don’t exist yet.
+ */
+export function toImportPreviewTree(tabs: NestedTab[]): TreeState {
+  const nodes: Record<number, TabNode> = {};
+  const rootIds: number[] = [];
+
+  for (const [index, entry] of flattenNestedTabs(tabs).entries()) {
+    const id = index + 1;
+    const parentId = entry.parentIndex === null ? null : entry.parentIndex + 1;
+    nodes[id] = {
+      id,
+      url: entry.tab.url,
+      title: entry.tab.title,
+      favIconUrl: entry.tab.favIconUrl,
+      parentId,
+      childIds: [],
+      pinned: false,
+      suspended: false,
+      loading: false,
+      audible: false,
+      collapsed: false,
+      note: entry.tab.note,
+      originalPage: null,
+    };
+    if (parentId === null) {
+      rootIds.push(id);
+    } else {
+      nodes[parentId]?.childIds.push(id);
+    }
+  }
+
+  return { nodes, rootIds };
+}
+
+/**
+ * The number of tabs in `tabs`, including every descendant, known upfront
+ * to be opened on the unopenable page rather than on their own URLs (see
+ * `getUnopenableReason`). Others may still turn out to be once opened.
+ */
+export function countUnopenableNestedTabs(tabs: NestedTab[]): number {
+  return flattenNestedTabs(tabs).filter(
+    (entry) => getUnopenableReason(entry.tab.url) !== undefined,
+  ).length;
 }

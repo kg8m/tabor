@@ -102,8 +102,8 @@ export function App() {
           onClick={() => setOpenSubview("backupHistory")}
         />
         <HeaderButton
-          label="Export"
-          description="Save this window’s tabs and their tree to a file"
+          label="Export/Import"
+          description="Save this window’s tabs and their tree to a file, or open the tabs in one"
           icon={<ExportImportIcon />}
           onClick={() => setOpenSubview("exportImport")}
         />
@@ -201,6 +201,7 @@ export function App() {
       )}
       {openSubview === "exportImport" && (
         <ExportImportSubview
+          windowId={windowId}
           tree={tree}
           isLoading={isLoading}
           onClose={() => setOpenSubview(null)}

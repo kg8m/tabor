@@ -1070,3 +1070,47 @@ button.tab-node__toggle {
   margin-right: auto;
   color: color-mix(in srgb, currentColor 55%, transparent);
 }
+
+.export-import__section + .export-import__section {
+  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.export-import__heading {
+  margin: 0;
+  padding: 8px 8px 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.export-import__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 4px 8px 12px;
+}
+
+/* The same red as the unopenable page’s warning (`src/unopenable/`). */
+.export-import__error {
+  margin: 0;
+  padding: 0 8px 8px;
+  font-size: 12px;
+  color: color-mix(in srgb, #d93025 80%, currentColor);
+}
+
+/* Above the preview, the same as `.backup-history__note`, but at full
+   opacity: what it says matters before and after importing. */
+.export-import__notice {
+  flex: none;
+  padding: 8px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  font-size: 12px;
+}
+
+.export-import__notice p {
+  margin: 0;
+}
+
+.export-import__notice p + p {
+  margin-top: 4px;
+}
