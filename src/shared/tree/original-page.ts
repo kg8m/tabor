@@ -100,6 +100,73 @@ export function setOriginalPageShouldReturn(
 }
 
 /**
+ * What just happened to a tab, as far as its original page is concerned.
+ */
+export interface OriginalPageTabChange {
+  // Whether the tab was suspended before this change. The tab’s state after
+  // it is read from the tree.
+  wasSuspended: boolean;
+  // Whether the tab started loading while not active, e.g. Chrome reloading
+  // it after a browser restart.
+  hasStartedLoadingInBackground: boolean;
+  // The URL the tab has finished loading, if it just did.
+  loadedUrl: string | undefined;
+}
+
+/**
+ * Keep tab `id`’s original page up to date with `change`, for a tree that
+ * already reflects the tab’s state after it:
+ * - a suspended tab gets its page recorded once it becomes suspended, or
+ *   whenever it’s found suspended without one, e.g. a tab restored without
+ *   loading it at startup, which Tabor never saw before it got suspended
+ * - a tab that finished loading its original page has it forgotten
+ * - a tab that started loading in the background gets marked to be taken
+ *   back, as it may have been sent somewhere else
+ */
+export function trackOriginalPage(
+  tree: TreeState,
+  id: number,
+  change: OriginalPageTabChange,
+): TreeState {
+  const node = tree.nodes[id];
+  if (node === undefined) {
+    return tree;
+  }
+
+  if (node.suspended) {
+    return node.originalPage === null || !change.wasSuspended
+      ? recordOriginalPage(tree, id)
+      : tree;
+  }
+
+  if (change.loadedUrl !== undefined) {
+    const forgotten = forgetOriginalPageIfReached(tree, id, change.loadedUrl);
+    if (forgotten !== tree) {
+      return forgotten;
+    }
+  }
+
+  return change.hasStartedLoadingInBackground
+    ? setOriginalPageShouldReturn(tree, id, true)
+    : tree;
+}
+
+/**
+ * Record the original page of every suspended tab without one, e.g. right
+ * after restoring a tree at startup, when tabs restored without loading
+ * them show up already suspended.
+ */
+export function recordOriginalPagesOfSuspendedTabs(tree: TreeState): TreeState {
+  let updated = tree;
+  for (const node of Object.values(tree.nodes)) {
+    if (node.suspended && node.originalPage === null) {
+      updated = recordOriginalPage(updated, node.id);
+    }
+  }
+  return updated;
+}
+
+/**
  * The origin of `node`’s original page, or `undefined` if it has none—or
  * one without a meaningful origin (e.g. a `file://` page), which no other
  * page shares a session with.

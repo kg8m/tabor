@@ -4,8 +4,10 @@ import {
   getOriginalPageOrigin,
   markOriginalPagesForReturn,
   recordOriginalPage,
+  recordOriginalPagesOfSuspendedTabs,
   resolveOriginalPageReturn,
   setOriginalPageShouldReturn,
+  trackOriginalPage,
 } from "./original-page";
 import { updateTab } from "./mutations";
 import { createNode } from "./test-helpers";
@@ -142,6 +144,151 @@ describe("setOriginalPageShouldReturn", () => {
     const tree = createTree(createNode({ id: 1 }));
 
     expect(setOriginalPageShouldReturn(tree, 1, true)).toBe(tree);
+  });
+});
+
+const NO_CHANGE = {
+  wasSuspended: false,
+  hasStartedLoadingInBackground: false,
+  loadedUrl: undefined,
+};
+
+describe("trackOriginalPage", () => {
+  it("records the page of a tab that just got suspended", () => {
+    const tree = createTree(
+      createNode({ id: 1, url: PAGE_URL, title: "Page", suspended: true }),
+    );
+
+    const result = trackOriginalPage(tree, 1, NO_CHANGE);
+
+    expect(result.nodes[1]?.originalPage).toEqual(
+      createOriginalPage({ favIconUrl: undefined }),
+    );
+  });
+
+  it("marks a tab suspended again before making it back, keeping its original page", () => {
+    const tree = createTree(
+      createNode({
+        id: 1,
+        url: LOGIN_URL,
+        suspended: true,
+        originalPage: createOriginalPage({ shouldReturn: false }),
+      }),
+    );
+
+    const result = trackOriginalPage(tree, 1, NO_CHANGE);
+
+    expect(result.nodes[1]?.originalPage).toEqual(createOriginalPage());
+  });
+
+  it("records the page of a tab found suspended without one", () => {
+    const tree = createTree(
+      createNode({ id: 1, url: PAGE_URL, suspended: true }),
+    );
+
+    const result = trackOriginalPage(tree, 1, {
+      ...NO_CHANGE,
+      wasSuspended: true,
+    });
+
+    expect(result.nodes[1]?.originalPage?.url).toBe(PAGE_URL);
+  });
+
+  it("leaves a tab that stays suspended alone", () => {
+    const tree = createTree(
+      createNode({
+        id: 1,
+        suspended: true,
+        originalPage: createOriginalPage({ shouldReturn: false }),
+      }),
+    );
+
+    expect(
+      trackOriginalPage(tree, 1, { ...NO_CHANGE, wasSuspended: true }),
+    ).toBe(tree);
+  });
+
+  it("forgets the original page once the tab finishes loading it", () => {
+    const tree = createTree(
+      createNode({ id: 1, url: PAGE_URL, originalPage: createOriginalPage() }),
+    );
+
+    const result = trackOriginalPage(tree, 1, {
+      ...NO_CHANGE,
+      hasStartedLoadingInBackground: true,
+      loadedUrl: PAGE_URL,
+    });
+
+    expect(result.nodes[1]?.originalPage).toBeNull();
+  });
+
+  it("keeps the original page once the tab finishes loading somewhere else", () => {
+    const tree = createTree(
+      createNode({ id: 1, url: LOGIN_URL, originalPage: createOriginalPage() }),
+    );
+
+    expect(
+      trackOriginalPage(tree, 1, { ...NO_CHANGE, loadedUrl: LOGIN_URL }),
+    ).toBe(tree);
+  });
+
+  it("marks a tab that started loading in the background", () => {
+    const tree = createTree(
+      createNode({
+        id: 1,
+        url: PAGE_URL,
+        originalPage: createOriginalPage({ shouldReturn: false }),
+      }),
+    );
+
+    const result = trackOriginalPage(tree, 1, {
+      ...NO_CHANGE,
+      wasSuspended: true,
+      hasStartedLoadingInBackground: true,
+    });
+
+    expect(result.nodes[1]?.originalPage?.shouldReturn).toBe(true);
+  });
+
+  it("does nothing for a tab without an original page that isn’t suspended", () => {
+    const tree = createTree(createNode({ id: 1 }));
+
+    expect(
+      trackOriginalPage(tree, 1, {
+        wasSuspended: true,
+        hasStartedLoadingInBackground: true,
+        loadedUrl: PAGE_URL,
+      }),
+    ).toBe(tree);
+  });
+
+  it("returns the same tree for an unknown tab", () => {
+    const tree = createTree(createNode({ id: 1 }));
+
+    expect(trackOriginalPage(tree, 2, NO_CHANGE)).toBe(tree);
+  });
+});
+
+describe("recordOriginalPagesOfSuspendedTabs", () => {
+  it("records the page of every suspended tab without one", () => {
+    const tree = createTree(
+      createNode({ id: 1, url: PAGE_URL, suspended: true }),
+      createNode({
+        id: 2,
+        url: LOGIN_URL,
+        suspended: true,
+        originalPage: createOriginalPage({ shouldReturn: false }),
+      }),
+      createNode({ id: 3, url: "https://example.com/loaded" }),
+    );
+
+    const result = recordOriginalPagesOfSuspendedTabs(tree);
+
+    expect(result.nodes[1]?.originalPage?.url).toBe(PAGE_URL);
+    expect(result.nodes[2]?.originalPage).toEqual(
+      createOriginalPage({ shouldReturn: false }),
+    );
+    expect(result.nodes[3]?.originalPage).toBeNull();
   });
 });
 

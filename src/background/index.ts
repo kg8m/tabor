@@ -92,7 +92,15 @@ import {
   setTreeId,
   setWindowType,
 } from "./store";
-import { toSelfHealingUpdate, toTabUpdate } from "./tab-update";
+import {
+  toOriginalPageTabChange,
+  toSelfHealingUpdate,
+  toTabUpdate,
+} from "./tab-update";
+import {
+  recordOriginalPagesOfSuspendedTabs,
+  trackOriginalPage,
+} from "../shared/tree/original-page";
 import { isTaborOwnTab, toActualTab } from "../shared/tabs";
 import { queryOpenWindowIds } from "../shared/windows";
 
@@ -489,7 +497,11 @@ async function initializeWindow(
     { isIncognito },
   );
   const session = createRestoreSession(savedTree);
-  const tree = restoreTree(savedTree, actualTabs, session);
+  // Tabs restored without loading them show up already suspended, so they
+  // never become suspended for `trackOriginalPage` to notice.
+  const tree = recordOriginalPagesOfSuspendedTabs(
+    restoreTree(savedTree, actualTabs, session),
+  );
 
   // Takes over the matched tree’s id, so it stays saved under the same key.
   const treeId = match?.savedId ?? ownTreeId ?? createTreeId();
@@ -637,7 +649,10 @@ async function initializeAllWindows(excludeTabId?: number): Promise<void> {
       const savedTree = matchByActualWindowId.get(actualWindow.windowId)
         ?.savedTree ?? { nodes: {}, rootIds: [] };
       const session = createRestoreSession(savedTree);
-      const tree = restoreTree(savedTree, actualWindow.tabs, session);
+      // See `initializeWindow`.
+      const tree = recordOriginalPagesOfSuspendedTabs(
+        restoreTree(savedTree, actualWindow.tabs, session),
+      );
 
       const savedNodeCount = Object.keys(savedTree.nodes).length;
       debugLog(
@@ -1046,7 +1061,17 @@ async function handleTabCreated(tab: chrome.tabs.Tab): Promise<void> {
     // whatever’s active” below risks stacking a pile of unrelated restored
     // tabs under it.
     const parentId = straggler ? straggler.parentId : null;
-    let updated = addTab(tree, actualTab, parentId);
+    // A tab restored without loading it shows up already suspended (see
+    // `initializeWindow`).
+    let updated = trackOriginalPage(
+      addTab(tree, actualTab, parentId),
+      actualTab.id,
+      {
+        wasSuspended: false,
+        hasStartedLoadingInBackground: false,
+        loadedUrl: undefined,
+      },
+    );
 
     if (!straggler && !actualTab.pinned) {
       // A genuinely new tab with no saved match (e.g. a browser-injected
@@ -1215,12 +1240,19 @@ async function handleTabReplaced(
 
   const actualTab = toActualTab(tab);
   const tree = getTree(tab.windowId);
-  const updated = replaceTabId(tree, removedTabId, addedTabId, {
+  const replaced = replaceTabId(tree, removedTabId, addedTabId, {
     url: actualTab.url,
     title: actualTab.title,
     favIconUrl: actualTab.favIconUrl,
     loading: actualTab.loading,
     suspended: actualTab.suspended,
+  });
+  // Suspending a tab replaces it with a new one, so this is where a tab
+  // usually becomes suspended. Loading is left to `handleTabUpdated`.
+  const updated = trackOriginalPage(replaced, addedTabId, {
+    wasSuspended: tree.nodes[removedTabId]?.suspended ?? false,
+    hasStartedLoadingInBackground: false,
+    loadedUrl: undefined,
   });
   setTree(tab.windowId, updated);
   await saveWindowTree(tab.windowId, updated);
@@ -1254,6 +1286,15 @@ async function handleTabUpdated(
   const update = toTabUpdate(changeInfo, tab);
   const tree = getTree(tab.windowId);
   let updated = updateTab(tree, tabId, update);
+  updated = trackOriginalPage(
+    updated,
+    tabId,
+    toOriginalPageTabChange(
+      tree.nodes[tabId]?.suspended ?? false,
+      changeInfo,
+      tab,
+    ),
+  );
 
   if (update.pinned === true) {
     const nativePinnedTabs = await chrome.tabs.query({
@@ -1322,7 +1363,17 @@ async function handleTabActivated(
   );
 
   const tree = getTree(activeInfo.windowId);
-  const updated = updateTab(tree, activeInfo.tabId, toSelfHealingUpdate(tab));
+  // Also catches a tab found suspended without having heard of it, e.g.
+  // while the service worker was asleep.
+  const updated = trackOriginalPage(
+    updateTab(tree, activeInfo.tabId, toSelfHealingUpdate(tab)),
+    activeInfo.tabId,
+    {
+      wasSuspended: tree.nodes[activeInfo.tabId]?.suspended ?? false,
+      hasStartedLoadingInBackground: false,
+      loadedUrl: undefined,
+    },
+  );
   // The activated tab’s state is usually already in sync (see `updateTab`).
   if (updated === tree) {
     return;

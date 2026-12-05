@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { toSelfHealingUpdate, toTabUpdate } from "./tab-update";
+import {
+  toOriginalPageTabChange,
+  toSelfHealingUpdate,
+  toTabUpdate,
+} from "./tab-update";
 
 function tab(overrides: Partial<chrome.tabs.Tab> = {}): chrome.tabs.Tab {
   return {
@@ -150,5 +154,72 @@ describe("toSelfHealingUpdate", () => {
     const update = toSelfHealingUpdate(tab());
 
     expect(update.audible).toBe(false);
+  });
+});
+
+describe("toOriginalPageTabChange", () => {
+  it("reports the URL a tab finished loading", () => {
+    const change = toOriginalPageTabChange(
+      false,
+      { status: "complete" },
+      tab({ url: "https://example.com/login" }),
+    );
+
+    expect(change.loadedUrl).toBe("https://example.com/login");
+  });
+
+  it("reports the URL a tab already done loading navigated to", () => {
+    const change = toOriginalPageTabChange(
+      false,
+      { url: "https://example.com/next" },
+      tab({ url: "https://example.com/next" }),
+    );
+
+    expect(change.loadedUrl).toBe("https://example.com/next");
+  });
+
+  it("doesn’t report a URL while the tab is still loading", () => {
+    // The tab may still be redirected somewhere else, e.g. a login page.
+    const change = toOriginalPageTabChange(
+      false,
+      { url: "https://example.com/page" },
+      tab({ status: "loading", url: "https://example.com/page" }),
+    );
+
+    expect(change.loadedUrl).toBeUndefined();
+  });
+
+  it("doesn’t report a URL for a suspended tab", () => {
+    const change = toOriginalPageTabChange(
+      false,
+      { status: "complete" },
+      tab({ discarded: true, url: "https://example.com/page" }),
+    );
+
+    expect(change.loadedUrl).toBeUndefined();
+  });
+
+  it("reports a tab starting to load while not active", () => {
+    const change = toOriginalPageTabChange(
+      true,
+      { status: "loading" },
+      tab({ status: "loading", active: false }),
+    );
+
+    expect(change).toEqual({
+      wasSuspended: true,
+      hasStartedLoadingInBackground: true,
+      loadedUrl: undefined,
+    });
+  });
+
+  it("doesn’t report the active tab starting to load as loading in the background", () => {
+    const change = toOriginalPageTabChange(
+      true,
+      { status: "loading" },
+      tab({ status: "loading", active: true }),
+    );
+
+    expect(change.hasStartedLoadingInBackground).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import { isTabSuspended, normalizeFavIconUrl } from "../shared/tabs";
 import type { TabUpdate } from "../shared/tree/mutations";
+import type { OriginalPageTabChange } from "../shared/tree/original-page";
 
 /**
  * A snapshot of `tab`’s own state, safe to apply whenever there’s no more
@@ -66,4 +67,31 @@ export function toTabUpdate(
     update.pinned = changeInfo.pinned;
   }
   return update;
+}
+
+/**
+ * What an `onUpdated` event means for the tab’s original page (see
+ * `trackOriginalPage`), for a tab that was suspended before it or not
+ * (`wasSuspended`).
+ *
+ * A tab counts as having loaded a URL once it’s done loading, not on the
+ * event first reporting a new URL: a redirect to a login page only shows in
+ * the URL the tab ends up on. A URL change on a tab already done loading
+ * (e.g. a single-page app navigating) counts too.
+ */
+export function toOriginalPageTabChange(
+  wasSuspended: boolean,
+  changeInfo: chrome.tabs.OnUpdatedInfo,
+  tab: chrome.tabs.Tab,
+): OriginalPageTabChange {
+  const hasLoaded =
+    !isTabSuspended(tab) &&
+    tab.status === "complete" &&
+    (changeInfo.status === "complete" || changeInfo.url !== undefined);
+  return {
+    wasSuspended,
+    hasStartedLoadingInBackground:
+      changeInfo.status === "loading" && !tab.active,
+    loadedUrl: hasLoaded ? tab.url : undefined,
+  };
 }
