@@ -98,7 +98,12 @@ import {
   toTabUpdate,
 } from "./tab-update";
 import {
+  getOriginalPageOrigin,
+  isReloadingOriginalPage,
+  markOriginalPagesForReturn,
   recordOriginalPagesOfSuspendedTabs,
+  resolveOriginalPageReturn,
+  setOriginalPageShouldReturn,
   trackOriginalPage,
 } from "../shared/tree/original-page";
 import { isTaborOwnTab, toActualTab } from "../shared/tabs";
@@ -1068,6 +1073,7 @@ async function handleTabCreated(tab: chrome.tabs.Tab): Promise<void> {
       actualTab.id,
       {
         wasSuspended: false,
+        isActive: tab.active,
         hasStartedLoadingInBackground: false,
         loadedUrl: undefined,
       },
@@ -1251,6 +1257,7 @@ async function handleTabReplaced(
   // usually becomes suspended. Loading is left to `handleTabUpdated`.
   const updated = trackOriginalPage(replaced, addedTabId, {
     wasSuspended: tree.nodes[removedTabId]?.suspended ?? false,
+    isActive: tab.active,
     hasStartedLoadingInBackground: false,
     loadedUrl: undefined,
   });
@@ -1363,24 +1370,86 @@ async function handleTabActivated(
   );
 
   const tree = getTree(activeInfo.windowId);
-  // Also catches a tab found suspended without having heard of it, e.g.
-  // while the service worker was asleep.
-  const updated = trackOriginalPage(
-    updateTab(tree, activeInfo.tabId, toSelfHealingUpdate(tab)),
-    activeInfo.tabId,
-    {
-      wasSuspended: tree.nodes[activeInfo.tabId]?.suspended ?? false,
-      hasStartedLoadingInBackground: false,
-      loadedUrl: undefined,
-    },
-  );
-  // The activated tab’s state is usually already in sync (see `updateTab`).
-  if (updated === tree) {
-    return;
+  const wasSuspended = tree.nodes[activeInfo.tabId]?.suspended ?? false;
+  let updated = updateTab(tree, activeInfo.tabId, toSelfHealingUpdate(tab));
+
+  const node = updated.nodes[activeInfo.tabId];
+  const returnUrl = node && resolveOriginalPageReturn(node);
+  if (
+    node !== undefined &&
+    (returnUrl !== undefined || isReloadingOriginalPage(node, wasSuspended))
+  ) {
+    updated = await noteOriginalPageRequest(
+      activeInfo.windowId,
+      activeInfo.tabId,
+      updated,
+    );
   }
 
-  setTree(activeInfo.windowId, updated);
-  await saveWindowTree(activeInfo.windowId, updated);
+  // The activated tab’s state is usually already in sync (see `updateTab`).
+  if (updated !== tree) {
+    setTree(activeInfo.windowId, updated);
+    await saveWindowTree(activeInfo.windowId, updated);
+  }
+
+  // Only after saving the cleared mark, so the navigation’s own events can’t
+  // see it still set.
+  if (returnUrl !== undefined) {
+    try {
+      await chrome.tabs.update(activeInfo.tabId, { url: returnUrl });
+    } catch (error) {
+      // E.g. the tab got closed in the meantime.
+      console.error("Tabor: failed to take a tab back to its original page", {
+        tabId: activeInfo.tabId,
+        error,
+      });
+    }
+  }
+}
+
+/**
+ * Note that tab `tabId` in `windowId` (whose tree is `tree`) is about to
+ * request its original page: clear its own mark, and mark every other tab
+ * whose original page is on the same origin to be taken back there, as the
+ * request may overwrite where the service would send them back to after
+ * logging in (see `original-page.ts`). Covers every window sharing cookies
+ * with this one—incognito and normal windows don’t—saving the other
+ * windows’ trees as they change. Returns `tree` updated, for the caller to
+ * save.
+ */
+async function noteOriginalPageRequest(
+  windowId: number,
+  tabId: number,
+  tree: TreeState,
+): Promise<TreeState> {
+  const node = tree.nodes[tabId];
+  const origin = node && getOriginalPageOrigin(node);
+  const updated = setOriginalPageShouldReturn(tree, tabId, false);
+  if (origin === undefined) {
+    return updated;
+  }
+
+  const isIncognito = isIncognitoWindow(windowId);
+  for (const [key, otherTree] of Object.entries(getAllTrees())) {
+    const otherWindowId = Number(key);
+    if (
+      otherWindowId === windowId ||
+      isDeletedWindow(otherWindowId) ||
+      isIncognitoWindow(otherWindowId) !== isIncognito
+    ) {
+      continue;
+    }
+
+    const marked = markOriginalPagesForReturn(otherTree, origin, tabId);
+    if (marked === otherTree) {
+      continue;
+    }
+
+    setTree(otherWindowId, marked);
+    await saveWindowTree(otherWindowId, marked);
+  }
+
+  return markOriginalPagesForReturn(updated, origin, tabId);
 }
 
 async function handleToggleCollapsed(tabId: number): Promise<void> {

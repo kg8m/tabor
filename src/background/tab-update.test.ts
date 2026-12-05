@@ -208,6 +208,7 @@ describe("toOriginalPageTabChange", () => {
 
     expect(change).toEqual({
       wasSuspended: true,
+      isActive: false,
       hasStartedLoadingInBackground: true,
       loadedUrl: undefined,
     });

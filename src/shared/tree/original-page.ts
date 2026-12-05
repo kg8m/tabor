@@ -106,6 +106,8 @@ export interface OriginalPageTabChange {
   // Whether the tab was suspended before this change. The tab’s state after
   // it is read from the tree.
   wasSuspended: boolean;
+  // Whether the tab is the active one in its window.
+  isActive: boolean;
   // Whether the tab started loading while not active, e.g. Chrome reloading
   // it after a browser restart.
   hasStartedLoadingInBackground: boolean;
@@ -118,7 +120,12 @@ export interface OriginalPageTabChange {
  * already reflects the tab’s state after it:
  * - a suspended tab gets its page recorded once it becomes suspended, or
  *   whenever it’s found suspended without one, e.g. a tab restored without
- *   loading it at startup, which Tabor never saw before it got suspended
+ *   loading it at startup, which Tabor never saw before it got suspended.
+ *   Not an active tab, though: an active tab can’t actually be suspended,
+ *   and Chrome briefly reports a suspended tab being activated as unloaded
+ *   once more while reloading it, after it already counted as requesting
+ *   its original page (see `isReloadingOriginalPage`). Recording it there
+ *   would mark it again, taking it back once more next time it’s activated
  * - a tab that finished loading its original page has it forgotten
  * - a tab that started loading in the background gets marked to be taken
  *   back, as it may have been sent somewhere else
@@ -134,9 +141,9 @@ export function trackOriginalPage(
   }
 
   if (node.suspended) {
-    return node.originalPage === null || !change.wasSuspended
-      ? recordOriginalPage(tree, id)
-      : tree;
+    const shouldRecord =
+      !change.isActive && (node.originalPage === null || !change.wasSuspended);
+    return shouldRecord ? recordOriginalPage(tree, id) : tree;
   }
 
   if (change.loadedUrl !== undefined) {
@@ -216,4 +223,21 @@ export function resolveOriginalPageReturn(node: TabNode): string | undefined {
   }
 
   return originalPage.url;
+}
+
+/**
+ * Whether activating `node`, suspended before it was activated or not
+ * (`wasSuspended`), has Chrome reload it on its original page by itself—a
+ * request for that page as much as Tabor taking it back there is (see
+ * `resolveOriginalPageReturn`).
+ */
+export function isReloadingOriginalPage(
+  node: TabNode,
+  wasSuspended: boolean,
+): boolean {
+  return (
+    wasSuspended &&
+    node.originalPage !== null &&
+    isEquivalentUrl(node.url, node.originalPage.url)
+  );
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   forgetOriginalPageIfReached,
   getOriginalPageOrigin,
+  isReloadingOriginalPage,
   markOriginalPagesForReturn,
   recordOriginalPage,
   recordOriginalPagesOfSuspendedTabs,
@@ -149,6 +150,7 @@ describe("setOriginalPageShouldReturn", () => {
 
 const NO_CHANGE = {
   wasSuspended: false,
+  isActive: false,
   hasStartedLoadingInBackground: false,
   loadedUrl: undefined,
 };
@@ -208,6 +210,24 @@ describe("trackOriginalPage", () => {
     ).toBe(tree);
   });
 
+  it("leaves an active tab reported as suspended alone", () => {
+    // Chrome briefly reports a suspended tab being activated as unloaded
+    // while reloading it, after its mark got cleared for requesting its
+    // original page.
+    const tree = createTree(
+      createNode({
+        id: 1,
+        url: PAGE_URL,
+        suspended: true,
+        originalPage: createOriginalPage({ shouldReturn: false }),
+      }),
+    );
+
+    expect(trackOriginalPage(tree, 1, { ...NO_CHANGE, isActive: true })).toBe(
+      tree,
+    );
+  });
+
   it("forgets the original page once the tab finishes loading it", () => {
     const tree = createTree(
       createNode({ id: 1, url: PAGE_URL, originalPage: createOriginalPage() }),
@@ -256,6 +276,7 @@ describe("trackOriginalPage", () => {
     expect(
       trackOriginalPage(tree, 1, {
         wasSuspended: true,
+        isActive: false,
         hasStartedLoadingInBackground: true,
         loadedUrl: PAGE_URL,
       }),
@@ -398,6 +419,44 @@ describe("resolveOriginalPageReturn", () => {
     expect(
       resolveOriginalPageReturn(createNode({ id: 1, url: LOGIN_URL })),
     ).toBeUndefined();
+  });
+});
+
+describe("isReloadingOriginalPage", () => {
+  it("is true for a tab suspended on its original page", () => {
+    const node = createNode({
+      id: 1,
+      url: PAGE_URL,
+      originalPage: createOriginalPage(),
+    });
+
+    expect(isReloadingOriginalPage(node, true)).toBe(true);
+  });
+
+  it("is false for a tab suspended somewhere else", () => {
+    const node = createNode({
+      id: 1,
+      url: LOGIN_URL,
+      originalPage: createOriginalPage(),
+    });
+
+    expect(isReloadingOriginalPage(node, true)).toBe(false);
+  });
+
+  it("is false for a tab that wasn’t suspended", () => {
+    const node = createNode({
+      id: 1,
+      url: PAGE_URL,
+      originalPage: createOriginalPage(),
+    });
+
+    expect(isReloadingOriginalPage(node, false)).toBe(false);
+  });
+
+  it("is false for a tab without an original page", () => {
+    expect(
+      isReloadingOriginalPage(createNode({ id: 1, url: PAGE_URL }), true),
+    ).toBe(false);
   });
 });
 

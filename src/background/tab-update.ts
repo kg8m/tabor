@@ -90,6 +90,7 @@ export function toOriginalPageTabChange(
     (changeInfo.status === "complete" || changeInfo.url !== undefined);
   return {
     wasSuspended,
+    isActive: tab.active,
     hasStartedLoadingInBackground:
       changeInfo.status === "loading" && !tab.active,
     loadedUrl: hasLoaded ? tab.url : undefined,
