@@ -126,6 +126,23 @@ describe("restoreTree", () => {
     expect(result.nodes[1]?.collapsed).toBe(true);
   });
 
+  it("keeps the original page from the saved tree for matched nodes", () => {
+    const originalPage = {
+      url: "https://a.com",
+      title: "A",
+      favIconUrl: undefined,
+      shouldReturn: true,
+    };
+    const a = createNode({ id: 100, url: "https://a.com", originalPage });
+    const savedTree: TreeState = { nodes: { 100: a }, rootIds: [100] };
+
+    const result = restoreTree(savedTree, [
+      actualTab({ id: 1, url: "https://a.com" }),
+    ]);
+
+    expect(result.nodes[1]?.originalPage).toEqual(originalPage);
+  });
+
   it("reflects the actual tab’s loading/suspended state, not the saved one", () => {
     const a = createNode({
       id: 100,

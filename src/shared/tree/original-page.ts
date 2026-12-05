@@ -1,0 +1,152 @@
+import { isEquivalentUrl } from "../urls";
+import type { OriginalPage, TabNode, TreeState } from "./types";
+
+// Remembering a suspended tab’s page (`TabNode.originalPage`) and taking the
+// tab back to it once it’s activated, for a suspended tab that gets reloaded
+// somewhere else instead—typically a login page, when Chrome reloads a
+// suspended tab on a page behind a login after a browser restart and its
+// session has expired by then.
+//
+// The return trip only happens when the tab is activated, one tab at a
+// time, so that a service keeping where to go back after logging in in its
+// session (rather than in the login page’s URL) remembers that tab’s own
+// page: reloading several suspended tabs at once would leave every one of
+// them pointing to whichever was reloaded last. `shouldReturn` keeps that
+// return trip from repeating needlessly, e.g. reloading a half-filled login
+// form every time the tab is switched back to after looking up a 2FA code
+// elsewhere. It’s set whenever something may have sent the tab, or the
+// service’s idea of where to go back, somewhere else since the tab last
+// requested its original page:
+// - the tab gets suspended (`recordOriginalPage`)
+// - the tab reloads while in the background (e.g. Chrome reloading it after
+//   a browser restart)
+// - another tab on the same origin requests its own original page
+//   (`markOriginalPagesForReturn`)
+// and cleared once the tab itself requests its original page, whether
+// Tabor sends it back there or Chrome reloads it there on activation.
+
+function updateOriginalPage(
+  tree: TreeState,
+  id: number,
+  originalPage: OriginalPage | null,
+): TreeState {
+  const node = tree.nodes[id];
+  if (node === undefined) {
+    return tree;
+  }
+
+  return {
+    ...tree,
+    nodes: { ...tree.nodes, [id]: { ...node, originalPage } },
+  };
+}
+
+/**
+ * Remember the page tab `id` is on as its original page, for a tab that
+ * just got suspended, and mark it to be taken back there once activated.
+ *
+ * A tab that already has an original page keeps it, only getting marked
+ * again: it may have been suspended again on a login page before making it
+ * back, and that login page mustn’t replace the page it’s trying to get
+ * back to.
+ */
+export function recordOriginalPage(tree: TreeState, id: number): TreeState {
+  const node = tree.nodes[id];
+  if (node === undefined) {
+    return tree;
+  }
+
+  if (node.originalPage !== null) {
+    return setOriginalPageShouldReturn(tree, id, true);
+  }
+
+  return updateOriginalPage(tree, id, {
+    url: node.url,
+    title: node.title,
+    favIconUrl: node.favIconUrl,
+    shouldReturn: true,
+  });
+}
+
+/**
+ * Forget tab `id`’s original page once it has landed on `url` equivalent to
+ * it (see `isEquivalentUrl`)—it made it back, so there’s nothing more to
+ * keep.
+ */
+export function forgetOriginalPageIfReached(
+  tree: TreeState,
+  id: number,
+  url: string,
+): TreeState {
+  const originalPage = tree.nodes[id]?.originalPage;
+  const hasReached =
+    originalPage != null && isEquivalentUrl(url, originalPage.url);
+  return hasReached ? updateOriginalPage(tree, id, null) : tree;
+}
+
+/**
+ * Set or clear whether tab `id` is to be taken back to its original page
+ * once activated. Does nothing for a tab without an original page.
+ */
+export function setOriginalPageShouldReturn(
+  tree: TreeState,
+  id: number,
+  shouldReturn: boolean,
+): TreeState {
+  const originalPage = tree.nodes[id]?.originalPage;
+  return originalPage == null || originalPage.shouldReturn === shouldReturn
+    ? tree
+    : updateOriginalPage(tree, id, { ...originalPage, shouldReturn });
+}
+
+/**
+ * The origin of `node`’s original page, or `undefined` if it has none—or
+ * one without a meaningful origin (e.g. a `file://` page), which no other
+ * page shares a session with.
+ */
+export function getOriginalPageOrigin(node: TabNode): string | undefined {
+  if (node.originalPage === null) {
+    return undefined;
+  }
+
+  const origin = URL.parse(node.originalPage.url)?.origin;
+  return origin === undefined || origin === "null" ? undefined : origin;
+}
+
+/**
+ * Mark every tab whose original page is on `origin` (except `exceptId`) to
+ * be taken back there once activated—for when tab `exceptId` is about to
+ * request its own original page on that origin, which may overwrite where
+ * the service would send the others back to after logging in.
+ */
+export function markOriginalPagesForReturn(
+  tree: TreeState,
+  origin: string,
+  exceptId: number,
+): TreeState {
+  let updated = tree;
+  for (const node of Object.values(tree.nodes)) {
+    if (node.id !== exceptId && getOriginalPageOrigin(node) === origin) {
+      updated = setOriginalPageShouldReturn(updated, node.id, true);
+    }
+  }
+  return updated;
+}
+
+/**
+ * Where to take `node` once it’s activated: its original page, if it’s
+ * marked to be taken back there and isn’t already on it—`undefined`
+ * otherwise.
+ */
+export function resolveOriginalPageReturn(node: TabNode): string | undefined {
+  const { originalPage } = node;
+  if (
+    originalPage === null ||
+    !originalPage.shouldReturn ||
+    isEquivalentUrl(node.url, originalPage.url)
+  ) {
+    return undefined;
+  }
+
+  return originalPage.url;
+}

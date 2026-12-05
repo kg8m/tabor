@@ -15,6 +15,26 @@ export interface TabNode {
   audible: boolean;
   collapsed: boolean;
   note: string | null;
+  // The page this tab was on when it was last suspended, kept until the tab
+  // makes it back there—`null` if there’s none to keep. See
+  // `original-page.ts`.
+  originalPage: OriginalPage | null;
+}
+
+/**
+ * The page a tab was on when it got suspended, remembered in case reloading
+ * it later lands somewhere else instead—typically a login page, when a
+ * suspended tab on a page behind a login is reloaded (e.g. by Chrome after
+ * a browser restart) after its session has expired.
+ */
+export interface OriginalPage {
+  url: string;
+  title: string;
+  favIconUrl: string | undefined;
+  // Whether to take the tab back to `url` the next time it’s activated (if
+  // it isn’t there already). See `original-page.ts` for when it’s set and
+  // cleared.
+  shouldReturn: boolean;
 }
 
 /**

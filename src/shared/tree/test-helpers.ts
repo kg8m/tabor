@@ -15,6 +15,7 @@ export function createNode(
     audible: false,
     collapsed: false,
     note: null,
+    originalPage: null,
     ...overrides,
   };
 }

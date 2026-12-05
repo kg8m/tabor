@@ -485,6 +485,23 @@ describe("replaceTabId", () => {
 
     expect(result).toEqual(tree);
   });
+
+  it("keeps the node’s original page", () => {
+    const originalPage = {
+      url: "https://example.com/page",
+      title: "Page",
+      favIconUrl: undefined,
+      shouldReturn: true,
+    };
+    const a = createNode({ id: 1, originalPage });
+    const tree: TreeState = { nodes: { 1: a }, rootIds: [1] };
+
+    const result = replaceTabId(tree, 1, 100, {
+      url: "https://example.com/login",
+    });
+
+    expect(result.nodes[100]?.originalPage).toEqual(originalPage);
+  });
 });
 
 describe("reorderFromNativeMove", () => {

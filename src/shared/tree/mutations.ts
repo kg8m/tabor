@@ -64,6 +64,7 @@ export function addTab(
     audible: input.audible,
     collapsed: false,
     note: null,
+    originalPage: null,
   };
 
   const nodes: Record<number, TabNode> = { ...tree.nodes, [node.id]: node };

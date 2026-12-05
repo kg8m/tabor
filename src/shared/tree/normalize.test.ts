@@ -23,4 +23,30 @@ describe("normalizeTree", () => {
 
     expect(result.nodes[1]?.note).toBe("Remember this");
   });
+
+  it("backfills a missing original page as null, e.g. a tree saved before originalPage existed", () => {
+    const a = createNode({ id: 1 });
+    // Simulates data saved before `originalPage` existed on `TabNode`.
+    const legacyNode = { ...a, originalPage: undefined } as unknown as typeof a;
+    const tree: TreeState = { nodes: { 1: legacyNode }, rootIds: [1] };
+
+    const result = normalizeTree(tree);
+
+    expect(result.nodes[1]?.originalPage).toBeNull();
+  });
+
+  it("leaves an existing original page untouched", () => {
+    const originalPage = {
+      url: "https://example.com/page",
+      title: "Page",
+      favIconUrl: undefined,
+      shouldReturn: false,
+    };
+    const a = createNode({ id: 1, originalPage });
+    const tree: TreeState = { nodes: { 1: a }, rootIds: [1] };
+
+    const result = normalizeTree(tree);
+
+    expect(result.nodes[1]?.originalPage).toEqual(originalPage);
+  });
 });
