@@ -1067,3 +1067,22 @@ button.tab-node__toggle {
 .saved-trees__confirm-text {
   margin-right: auto;
 }
+
+.export-import__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  outline: none;
+}
+
+.export-import__note {
+  margin: 0;
+  padding: 8px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.export-import__tab-count {
+  margin-right: auto;
+  color: color-mix(in srgb, currentColor 55%, transparent);
+}

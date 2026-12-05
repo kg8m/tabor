@@ -105,6 +105,33 @@ export function SavedTreesIcon() {
 }
 
 /**
+ * Opens the view for exporting this window’s tree to a file and importing
+ * one, as a single button leads to both: a tray with an arrow coming up out
+ * of it and another going down into it. The tray stands for the file, so
+ * that the arrows read as saving to one and reading from one rather than
+ * merely as up and down.
+ */
+export function ExportImportIcon() {
+  return (
+    <IconBase
+      width="12"
+      height="12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M1 9.5v4A1.5 1.5 0 0 0 2.5 15h11a1.5 1.5 0 0 0 1.5-1.5v-4" />
+      <line x1="5" y1="11.5" x2="5" y2="1" />
+      <polyline points="2,4 5,1 8,4" />
+      <line x1="11" y1="1" x2="11" y2="11.5" />
+      <polyline points="8,8.5 11,11.5 14,8.5" />
+    </IconBase>
+  );
+}
+
+/**
  * Shown in place of a tab’s own favicon when it doesn’t have one (e.g.
  * `chrome://` pages), rather than leaving that space blank: an empty tree
  * row otherwise reads as if there’s nothing there at all.

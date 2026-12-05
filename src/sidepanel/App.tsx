@@ -1,8 +1,13 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { BackupHistorySubview } from "./components/BackupHistorySubview";
 import { ContextMenu } from "./components/ContextMenu";
+import { ExportImportSubview } from "./components/ExportImportSubview";
 import { HeaderButton } from "./components/HeaderButton";
-import { HistoryIcon, SavedTreesIcon } from "./components/icons";
+import {
+  ExportImportIcon,
+  HistoryIcon,
+  SavedTreesIcon,
+} from "./components/icons";
 import { PinnedTabList } from "./components/PinnedTabList";
 import { SavedTreesSubview } from "./components/SavedTreesSubview";
 import { TabTree } from "./components/TabTree";
@@ -25,7 +30,7 @@ export function App() {
   // A single value rather than one flag per subview, since only one can be
   // open at a time.
   const [openSubview, setOpenSubview] = useState<
-    "backupHistory" | "savedTrees" | null
+    "backupHistory" | "savedTrees" | "exportImport" | null
   >(null);
   const { tree, isLoading } = useWindowTree(windowId);
   const activeTabId = useActiveTabId(windowId);
@@ -95,6 +100,12 @@ export function App() {
           description="Preview or restore an earlier state of this window’s tree"
           icon={<HistoryIcon />}
           onClick={() => setOpenSubview("backupHistory")}
+        />
+        <HeaderButton
+          label="Export"
+          description="Save this window’s tabs and their tree to a file"
+          icon={<ExportImportIcon />}
+          onClick={() => setOpenSubview("exportImport")}
         />
       </header>
       <div className="app" onClick={handleBackgroundClick}>
@@ -187,6 +198,13 @@ export function App() {
       )}
       {openSubview === "savedTrees" && (
         <SavedTreesSubview onClose={() => setOpenSubview(null)} />
+      )}
+      {openSubview === "exportImport" && (
+        <ExportImportSubview
+          tree={tree}
+          isLoading={isLoading}
+          onClose={() => setOpenSubview(null)}
+        />
       )}
     </div>
   );
