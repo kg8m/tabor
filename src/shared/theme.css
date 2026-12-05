@@ -1,0 +1,19 @@
+/* The palette every Tabor page shares, following the OS’s light/dark
+   setting. */
+:root {
+  /* Tells the browser which palette its own native UI (scrollbars, form
+     controls) should render in, so they follow the same light/dark switch
+     as the colors below instead of defaulting to a fixed light appearance. */
+  color-scheme: light dark;
+  --tabor-accent: #1a73e8;
+  --tabor-bg: #ffffff;
+  --tabor-fg: #202124;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tabor-accent: #8ab4f8;
+    --tabor-bg: #202124;
+    --tabor-fg: #e8eaed;
+  }
+}
