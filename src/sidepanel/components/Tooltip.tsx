@@ -7,25 +7,28 @@ import { NoteIcon, OriginalPageIcon } from "./icons";
 // A URL can run far longer than anything meant to be read in full (tracking
 // params, encoded query strings); truncate rather than let the tooltip grow
 // to match it.
-const MAX_SECONDARY_TEXT_LENGTH = 100;
+const MAX_URL_LENGTH = 100;
 
-function truncate(text: string): string {
-  return text.length > MAX_SECONDARY_TEXT_LENGTH
-    ? `${text.slice(0, MAX_SECONDARY_TEXT_LENGTH)}…`
-    : text;
+function truncateUrl(url: string): string {
+  return url.length > MAX_URL_LENGTH ? `${url.slice(0, MAX_URL_LENGTH)}…` : url;
 }
 
 interface TooltipProps {
   text: string;
-  // Rendered on its own line below `text`, e.g. a tab’s URL below its title.
+  // Rendered on its own line below `text`, e.g. a tab’s URL below its title:
+  // truncated, and wrapped anywhere rather than between words (see
+  // `.tooltip__url`).
+  url?: string;
+  // Rendered on its own line below `text`, e.g. what a button does: prose,
+  // wrapped between words and shown in full, unlike `url`.
   secondaryText?: string;
-  // Rendered below `secondaryText`, for a tab shown as its original page
+  // Rendered below `url`, for a tab shown as its original page
   // (see `getOriginalPageToShow`): where it actually is now, and whether
   // activating it takes it back.
   currentPage?: { url: string; willReturn: boolean };
   // Rendered below `currentPage`, e.g. a tab’s note. Shown in full
-  // (line breaks preserved) rather than truncated—unlike `secondaryText`,
-  // this is content the user wrote themselves, not an incidental URL.
+  // (line breaks preserved) rather than truncated—unlike `url`, this is
+  // content the user wrote themselves, not an incidental URL.
   noteText?: string;
   anchor: TooltipAnchor;
 }
@@ -40,6 +43,7 @@ interface TooltipProps {
  */
 export function Tooltip({
   text,
+  url,
   secondaryText,
   currentPage,
   noteText,
@@ -56,16 +60,21 @@ export function Tooltip({
       style={position}
     >
       <div className="tooltip__text">{text}</div>
+      {url !== undefined && (
+        <div className="tooltip__secondary tooltip__url">
+          {truncateUrl(url)}
+        </div>
+      )}
       {secondaryText !== undefined && (
-        <div className="tooltip__secondary">{truncate(secondaryText)}</div>
+        <div className="tooltip__secondary">{secondaryText}</div>
       )}
       {currentPage !== undefined && (
         <div className="tooltip__section">
           <OriginalPageIcon />
           <div>
             <div>Now on another page:</div>
-            <div className="tooltip__secondary">
-              {truncate(currentPage.url)}
+            <div className="tooltip__secondary tooltip__url">
+              {truncateUrl(currentPage.url)}
             </div>
             {currentPage.willReturn && (
               <div className="tooltip__hint">

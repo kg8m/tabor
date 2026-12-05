@@ -18,7 +18,7 @@ export function getTabTooltipContent(
   const page = originalPage ?? node;
   return {
     text: page.title,
-    secondaryText: page.url,
+    url: page.url,
     currentPage:
       originalPage === undefined
         ? undefined

@@ -839,6 +839,9 @@ button.tab-node__toggle {
 .tooltip__secondary {
   margin-top: 2px;
   color: color-mix(in srgb, currentColor 65%, transparent);
+}
+
+.tooltip__url {
   /* A URL has few natural break points (e.g. the hyphen in
      “chrome-extension://”); without this, that hyphen wins the wrap ahead of
      the element’s own width, leaving the rest of the run to break wherever
