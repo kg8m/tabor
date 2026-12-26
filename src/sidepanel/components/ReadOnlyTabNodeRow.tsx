@@ -9,17 +9,20 @@ import { Tooltip } from "./Tooltip";
 interface ReadOnlyTabNodeRowProps {
   node: TabNode;
   hasChildren: boolean;
+  isHighlighted?: boolean;
 }
 
 /**
  * A single tab row in a saved tree’s preview (see `TreePreview`): the same
  * `TabNodeContent` and hover tooltip as the live tree’s `TabNodeRow`, minus
  * anything interactive. A note-having row shows a non-clickable note icon
- * where `TabNodeRow` shows its note button.
+ * where `TabNodeRow` shows its note button. A highlighted row is marked at
+ * its left edge.
  */
 export function ReadOnlyTabNodeRow({
   node,
   hasChildren,
+  isHighlighted = false,
 }: ReadOnlyTabNodeRowProps) {
   const rowReference = useRef<HTMLDivElement>(null);
   const faviconReference = useRef<HTMLElement>(null);
@@ -35,6 +38,7 @@ export function ReadOnlyTabNodeRow({
     "tab-node--readonly",
     node.suspended && "tab-node--suspended",
     node.note !== null && "tab-node--has-note",
+    isHighlighted && "tab-node--highlighted",
   ]
     .filter(Boolean)
     .join(" ");

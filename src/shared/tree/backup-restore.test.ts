@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildBackupRestoreTarget,
   fillPlaceholder,
+  findMissingBackupNodes,
   getBackupNodeOpenPage,
   withoutPlaceholders,
   type BackupTabToOpen,
@@ -58,6 +59,33 @@ describe("getBackupNodeOpenPage", () => {
       title: "Inbox",
       favIconUrl: "https://a.com/inbox.ico",
     });
+  });
+});
+
+describe("findMissingBackupNodes", () => {
+  it("returns the nodes with no matching tab, depth first", () => {
+    // Backup: A(id=100) -> [X(id=300), B(id=200)], Y(id=400), dup B(id=500)
+    const backupTree: TreeState = {
+      nodes: {
+        100: createNode({
+          id: 100,
+          url: "https://a.com",
+          childIds: [300, 200],
+        }),
+        300: createNode({ id: 300, url: "https://x.com", parentId: 100 }),
+        200: createNode({ id: 200, url: "https://b.com", parentId: 100 }),
+        400: createNode({ id: 400, url: "https://y.com" }),
+        500: createNode({ id: 500, url: "https://b.com" }),
+      },
+      rootIds: [100, 400, 500],
+    };
+
+    const result = findMissingBackupNodes(backupTree, [
+      actualTab({ id: 1, url: "https://a.com" }),
+      actualTab({ id: 2, url: "https://b.com" }),
+    ]);
+
+    expect(result.map((node) => node.id)).toEqual([300, 400, 500]);
   });
 });
 

@@ -1,14 +1,28 @@
 import { useEffect, useRef, useState } from "react";
-import type { TaborMessage } from "../../shared/messages";
+import type {
+  OpenTabsProgressMessage,
+  OpenTabsResult,
+  TaborMessage,
+} from "../../shared/messages";
 import { BACKUP_KEY_PREFIX } from "../../shared/storage-keys";
 import { isTaborOwnTab, toActualTab } from "../../shared/tabs";
 import { loadAllBackups, type BackupSnapshot } from "../../shared/tree/backup";
+import {
+  findMissingBackupNodes,
+  getBackupNodeOpenPage,
+} from "../../shared/tree/backup-restore";
 import type { ActualTab } from "../../shared/tree/restore";
 import {
   matchWindows,
   type SavedWindow,
 } from "../../shared/tree/window-matching";
+import { getUnopenableReason } from "../../shared/unopenable-page";
 import { formatTimestamp } from "../format";
+import {
+  describeOpenTabsResult,
+  describeUnopenableTabsToOpen,
+  formatTabCount,
+} from "../open-tabs-result";
 import { SubviewFrame } from "./SubviewFrame";
 import { TreePreview } from "./TreePreview";
 
@@ -28,11 +42,37 @@ interface BackupHistorySubviewProps {
  * `restoreBackup` message), since only it holds the live in-memory tree
  * store `setTree` needs to update in place, and it alone can safely
  * re-sync the native tab order afterward.
+ *
+ * The preview sets apart the backup’s tabs missing from this window, which
+ * restoring is to open, and tells how many there are. With none to open,
+ * restoring takes no time, so this subview closes right away as it’s
+ * started. Otherwise it stays open, showing how far it has got and then
+ * how it turned out, the same as `ExportImportSubview` does for importing.
+ * Closing it midway doesn’t stop restoring, only how it turned out goes
+ * unshown.
  */
 export function BackupHistorySubview({
   windowId,
   onClose,
 }: BackupHistorySubviewProps) {
+  /**
+   * Where restoring stands:
+   * - `idle`: not started, so a backup can be chosen
+   * - `restoring`: the backup’s missing tabs are being opened,
+   *   `processedCount` of `totalCount` so far
+   * - `done`: they’ve been opened, as `result` tells, or `undefined` if
+   *   restoring failed altogether
+   */
+  type RestoreState =
+    | { step: "idle" }
+    | { step: "restoring"; processedCount: number; totalCount: number }
+    | { step: "done"; result: OpenTabsResult | undefined };
+
+  const [restoreState, setRestoreState] = useState<RestoreState>({
+    step: "idle",
+  });
+  const isIdle = restoreState.step === "idle";
+  const isRestoring = restoreState.step === "restoring";
   const [backups, setBackups] = useState<BackupSnapshot[] | undefined>(
     undefined,
   );
@@ -47,6 +87,7 @@ export function BackupHistorySubview({
   );
   const itemElements = useRef(new Map<number, HTMLLIElement>());
   const listElement = useRef<HTMLUListElement>(null);
+  const previewElement = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (selectedTimestamp === null) {
@@ -130,6 +171,35 @@ export function BackupHistorySubview({
     };
   }, [windowId]);
 
+  useEffect(() => {
+    if (!isRestoring) {
+      return;
+    }
+
+    const listener = (message: OpenTabsProgressMessage): void => {
+      if (
+        message.type !== "openTabsProgress" ||
+        message.windowId !== windowId
+      ) {
+        return;
+      }
+      setRestoreState((current) =>
+        current.step === "restoring"
+          ? {
+              ...current,
+              processedCount: message.processedCount,
+              totalCount: message.totalCount,
+            }
+          : current,
+      );
+    };
+    chrome.runtime.onMessage.addListener(listener);
+
+    return () => {
+      chrome.runtime.onMessage.removeListener(listener);
+    };
+  }, [isRestoring, windowId]);
+
   const selectedBackup = backups?.find(
     (backup) => backup.timestamp === selectedTimestamp,
   );
@@ -153,6 +223,18 @@ export function BackupHistorySubview({
           ]);
           return match?.savedTree;
         })();
+  // The backup’s nodes whose tabs restoring is to open, as of when this
+  // window’s tabs were queried. The background service worker works them
+  // out anew once restoring, so the number actually opened may differ.
+  const missingNodes =
+    previewTree === undefined || actualTabs === undefined
+      ? []
+      : findMissingBackupNodes(previewTree, actualTabs);
+  const missingNodeIds = new Set(missingNodes.map((node) => node.id));
+  const unopenableCount = missingNodes.filter(
+    (node) =>
+      getUnopenableReason(getBackupNodeOpenPage(node).url) !== undefined,
+  ).length;
 
   const handleListKeyDown = (
     event: React.KeyboardEvent<HTMLUListElement>,
@@ -162,7 +244,8 @@ export function BackupHistorySubview({
       onClose();
       return;
     }
-    if (backups === undefined || backups.length === 0) {
+    // The backup being restored stays selected until this subview closes.
+    if (!isIdle || backups === undefined || backups.length === 0) {
       return;
     }
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") {
@@ -186,9 +269,7 @@ export function BackupHistorySubview({
     setSelectedTimestamp(nextBackup.timestamp);
   };
 
-  const handlePreviewKeyDown = (
-    event: React.KeyboardEvent<HTMLDivElement>,
-  ): void => {
+  const handlePreviewKeyDown = (event: React.KeyboardEvent): void => {
     if (event.key !== "Escape") {
       return;
     }
@@ -197,7 +278,7 @@ export function BackupHistorySubview({
     onClose();
   };
 
-  const handleRestore = (): void => {
+  const handleRestore = async (): Promise<void> => {
     if (windowId === undefined || selectedTimestamp === null) {
       return;
     }
@@ -207,23 +288,72 @@ export function BackupHistorySubview({
       windowId,
       timestamp: selectedTimestamp,
     };
-    void chrome.runtime.sendMessage(message);
-    onClose();
+    if (missingNodes.length === 0) {
+      void chrome.runtime.sendMessage(message);
+      onClose();
+      return;
+    }
+
+    // Moved off the “Restore” button, which gets disabled and then replaced:
+    // focus would otherwise fall back to the document, out of reach of
+    // `handlePreviewKeyDown`, and Escape would no longer close this subview.
+    previewElement.current?.focus();
+    setRestoreState({
+      step: "restoring",
+      processedCount: 0,
+      // Replaced with the background service worker’s own count, which may
+      // differ (see `missingNodes`), once it reports any progress.
+      totalCount: missingNodes.length,
+    });
+    let result: OpenTabsResult | undefined;
+    try {
+      result = await chrome.runtime.sendMessage<
+        TaborMessage,
+        OpenTabsResult | undefined
+      >(message);
+    } catch (error) {
+      console.error("Tabor: failed to restore a backup", { error });
+    }
+    setRestoreState({ step: "done", result });
   };
+
+  const footerText =
+    restoreState.step === "restoring"
+      ? `Restoring… ${restoreState.processedCount}/${restoreState.totalCount}`
+      : restoreState.step === "idle" && missingNodes.length > 0
+        ? `${formatTabCount(missingNodes.length)} to open`
+        : undefined;
 
   return (
     <SubviewFrame
       title="Backup history"
       onClose={onClose}
       footer={
-        <button
-          type="button"
-          className="subview__primary-action"
-          disabled={selectedTimestamp === null}
-          onClick={handleRestore}
-        >
-          Restore
-        </button>
+        <>
+          {footerText !== undefined && (
+            <span className="backup-history__tab-count">{footerText}</span>
+          )}
+          {restoreState.step === "done" ? (
+            <button
+              type="button"
+              className="subview__primary-action"
+              // Back to the tree, where the restored tabs now are.
+              onClick={onClose}
+              onKeyDown={handlePreviewKeyDown}
+            >
+              Done
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="subview__primary-action"
+              disabled={!isIdle || selectedTimestamp === null}
+              onClick={() => void handleRestore()}
+            >
+              Restore
+            </button>
+          )}
+        </>
       }
     >
       <p className="backup-history__note">
@@ -261,6 +391,9 @@ export function BackupHistorySubview({
                   ? " subview__item--selected"
                   : "")
               }
+              // The backup being restored stays selected until this subview
+              // closes.
+              disabled={!isIdle}
               onClick={() => setSelectedTimestamp(backup.timestamp)}
             >
               <span className="backup-history__item-index">{index + 1}</span>
@@ -269,8 +402,32 @@ export function BackupHistorySubview({
           </li>
         ))}
       </ul>
+      {restoreState.step === "done" ? (
+        <div className="backup-history__notice" role="status">
+          {describeOpenTabsResult(
+            restoreState.result,
+            "Restoring failed. Some of the tabs may have been opened already.",
+          ).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      ) : (
+        previewTree !== undefined &&
+        missingNodes.length > 0 && (
+          <div className="backup-history__notice">
+            <p>
+              Restoring opens {formatTabCount(missingNodes.length)} not open in
+              this window, marked at their left edges.
+            </p>
+            {unopenableCount > 0 && (
+              <p>{describeUnopenableTabsToOpen(unopenableCount)}</p>
+            )}
+          </div>
+        )
+      )}
       <div
         className="subview__preview"
+        ref={previewElement}
         // Focusable even when it doesn’t overflow, so a click on it still
         // keeps focus inside the subview for Escape to reach.
         tabIndex={-1}
@@ -281,7 +438,7 @@ export function BackupHistorySubview({
         ) : previewTree === undefined ? (
           <p className="subview__empty">Loading...</p>
         ) : (
-          <TreePreview tree={previewTree} />
+          <TreePreview tree={previewTree} highlightedIds={missingNodeIds} />
         )}
       </div>
     </SubviewFrame>

@@ -42,6 +42,40 @@ export function getBackupNodeOpenPage(
 }
 
 /**
+ * `backupTree`’s nodes matched to `actualTabs` by URL the same way as at
+ * startup (see `restoreTree`): the matched ones by their actual tab IDs,
+ * the actual tabs left unmatched, and the nodes left unmatched—those whose
+ * tabs restoring is to open—depth first.
+ */
+function matchBackup(
+  backupTree: TreeState,
+  actualTabs: readonly ActualTab[],
+): {
+  matchedIds: ReadonlyMap<number, number>;
+  unmatchedActualTabs: ActualTab[];
+  missingNodes: TabNode[];
+} {
+  const session = createRestoreSession(backupTree);
+  const unmatchedActualTabs = matchActualTabs(session, actualTabs);
+  const missingNodes = flattenDepthFirst(backupTree).filter(
+    (node) => !session.matchedIds.has(node.id),
+  );
+  return { matchedIds: session.matchedIds, unmatchedActualTabs, missingNodes };
+}
+
+/**
+ * `backupTree`’s nodes with no matching tab among `actualTabs`, depth
+ * first: those whose tabs restoring it is to open, e.g. to point them out
+ * before restoring.
+ */
+export function findMissingBackupNodes(
+  backupTree: TreeState,
+  actualTabs: readonly ActualTab[],
+): TabNode[] {
+  return matchBackup(backupTree, actualTabs).missingNodes;
+}
+
+/**
  * A tab to open when restoring a backup, standing in the target tree as
  * the node `placeholderId`.
  */
@@ -78,15 +112,14 @@ export function buildBackupRestoreTarget(
   currentTree: TreeState,
   actualTabs: readonly ActualTab[],
 ): { tree: TreeState; tabsToOpen: BackupTabToOpen[] } {
-  const session = createRestoreSession(backupTree);
-  const unmatchedActualTabs = matchActualTabs(session, actualTabs);
+  const { matchedIds, unmatchedActualTabs, missingNodes } = matchBackup(
+    backupTree,
+    actualTabs,
+  );
 
   const tabsToOpen: BackupTabToOpen[] = [];
-  const idsInTarget = new Map(session.matchedIds);
-  for (const node of flattenDepthFirst(backupTree)) {
-    if (idsInTarget.has(node.id)) {
-      continue;
-    }
+  const idsInTarget = new Map(matchedIds);
+  for (const node of missingNodes) {
     const placeholderId = -(tabsToOpen.length + 1);
     idsInTarget.set(node.id, placeholderId);
     tabsToOpen.push({

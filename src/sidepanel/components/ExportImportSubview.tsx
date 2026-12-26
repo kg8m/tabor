@@ -18,6 +18,11 @@ import {
   toImportPreviewTree,
 } from "../../shared/tree/import";
 import type { TreeState } from "../../shared/tree/types";
+import {
+  describeOpenTabsResult,
+  describeUnopenableTabsToOpen,
+  formatTabCount,
+} from "../open-tabs-result";
 import { SubviewFrame } from "./SubviewFrame";
 import { TreePreview } from "./TreePreview";
 
@@ -47,15 +52,6 @@ const FILE_ERROR_MESSAGES: Record<TreeFileError | "unreadable", string> = {
   invalidTab:
     "Some of the tabs in this file are broken, so none of them can be imported.",
 };
-
-// Spelled out wherever tabs get opened on the unopenable page (see
-// `unopenable-page.ts`), both before importing and after.
-const UNOPENABLE_PAGE_NOTE =
-  "Reloading or disabling Tabor closes those tabs, and their URLs are lost with them.";
-
-function formatTabCount(count: number): string {
-  return count === 1 ? "1 tab" : `${count} tabs`;
-}
 
 /**
  * Save `content` as a file named `fileName`, through a temporary link with
@@ -111,28 +107,6 @@ async function pickJsonFile(): Promise<File | undefined> {
 
   const [handle] = handles;
   return handle === undefined ? undefined : handle.getFile();
-}
-
-/**
- * What to tell about how importing turned out (see `OpenTabsResult`).
- */
-function describeImportResult(result: OpenTabsResult | undefined): string[] {
-  if (result === undefined) {
-    return ["Importing failed. Some of the tabs may have been opened already."];
-  }
-
-  const lines = [
-    `Opened ${result.openedCount} of ${formatTabCount(result.totalCount)}.`,
-  ];
-  if (result.isAborted) {
-    lines.push("Stopped partway, as the window was closed.");
-  }
-  if (result.unopenablePageCount > 0) {
-    lines.push(
-      `${formatTabCount(result.unopenablePageCount)} couldn’t be opened by Tabor, so they show their URLs instead. ${UNOPENABLE_PAGE_NOTE}`,
-    );
-  }
-  return lines;
 }
 
 /**
@@ -347,18 +321,17 @@ export function ExportImportSubview({
       >
         {importState.step === "done" ? (
           <div className="export-import__notice" role="status">
-            {describeImportResult(importState.result).map((line) => (
+            {describeOpenTabsResult(
+              importState.result,
+              "Importing failed. Some of the tabs may have been opened already.",
+            ).map((line) => (
               <p key={line}>{line}</p>
             ))}
           </div>
         ) : (
           importFile.unopenableCount > 0 && (
             <div className="export-import__notice">
-              <p>
-                {formatTabCount(importFile.unopenableCount)} can’t be opened by
-                Tabor, so they’ll show their URLs instead.{" "}
-                {UNOPENABLE_PAGE_NOTE}
-              </p>
+              <p>{describeUnopenableTabsToOpen(importFile.unopenableCount)}</p>
             </div>
           )
         )}

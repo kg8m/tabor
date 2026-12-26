@@ -655,6 +655,24 @@ button.tab-node__toggle {
   padding: 0 4px;
 }
 
+/* A read-only row set apart from the others (see `ReadOnlyTabNodeRow`),
+   e.g. one whose tab restoring a backup is to open: a bar along its left
+   edge, in the accent color, which the row’s 8px left padding leaves room
+   for without shifting its content. Drawn as a pseudo-element of its own
+   rather than an inset `box-shadow`, which would follow the row’s rounded
+   corners and curve at both ends like a bracket. A read-only row never
+   shows `.tab-node--drop-before`’s `::before`, so they can’t clash. */
+.tab-node--highlighted::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: 3px;
+  border-radius: 1.5px;
+  background: var(--tabor-accent);
+}
+
 .note-editor {
   position: fixed;
   z-index: 1;
@@ -1069,7 +1087,8 @@ button.tab-node__toggle {
   opacity: 0.7;
 }
 
-.export-import__tab-count {
+.export-import__tab-count,
+.backup-history__tab-count {
   margin-right: auto;
   color: color-mix(in srgb, currentColor 55%, transparent);
 }
@@ -1102,18 +1121,21 @@ button.tab-node__toggle {
 }
 
 /* Above the preview, the same as `.backup-history__note`, but at full
-   opacity: what it says matters before and after importing. */
-.export-import__notice {
+   opacity: what it says matters before and after importing or restoring. */
+.export-import__notice,
+.backup-history__notice {
   flex: none;
   padding: 8px;
   border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
   font-size: 12px;
 }
 
-.export-import__notice p {
+.export-import__notice p,
+.backup-history__notice p {
   margin: 0;
 }
 
-.export-import__notice p + p {
+.export-import__notice p + p,
+.backup-history__notice p + p {
   margin-top: 4px;
 }
