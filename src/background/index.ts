@@ -20,8 +20,8 @@ import {
   type DropTarget,
 } from "../shared/tree/mutations";
 import type {
-  ImportProgressMessage,
-  ImportTreeResult,
+  OpenTabsProgressMessage,
+  OpenTabsResult,
   TaborMessage,
 } from "../shared/messages";
 import type { NestedTab } from "../shared/tree/export-file";
@@ -1672,13 +1672,13 @@ async function handleRemoveSavedTrees(treeIds: string[]): Promise<void> {
   await Promise.all(removable.values().map((treeId) => removeTree(treeId)));
 }
 
-async function notifyImportProgress(
+async function notifyOpenTabsProgress(
   windowId: number,
   processedCount: number,
   totalCount: number,
 ): Promise<void> {
-  const message: ImportProgressMessage = {
-    type: "importProgress",
+  const message: OpenTabsProgressMessage = {
+    type: "openTabsProgress",
     windowId,
     processedCount,
     totalCount,
@@ -1714,11 +1714,11 @@ async function notifyImportProgress(
 async function handleImportTree(
   windowId: number,
   tabs: NestedTab[],
-): Promise<ImportTreeResult> {
+): Promise<OpenTabsResult> {
   await ensureInitialized();
 
   const entries = flattenNestedTabs(tabs);
-  const result: ImportTreeResult = {
+  const result: OpenTabsResult = {
     totalCount: entries.length,
     openedCount: 0,
     unopenablePageCount: 0,
@@ -1770,7 +1770,7 @@ async function handleImportTree(
       }
 
       // Not awaited: there’s no need to wait for the side panel.
-      void notifyImportProgress(windowId, index + 1, entries.length);
+      void notifyOpenTabsProgress(windowId, index + 1, entries.length);
     }
   } finally {
     watcher.dispose();
@@ -2046,7 +2046,7 @@ chrome.runtime.onMessage.addListener(
   (
     message: TaborMessage,
     _sender,
-    sendResponse: (response?: ImportTreeResult) => void,
+    sendResponse: (response?: OpenTabsResult) => void,
   ) => {
     switch (message.type) {
       case "toggleCollapsed": {

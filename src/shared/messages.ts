@@ -87,8 +87,8 @@ export interface RemoveSavedTreesMessage {
 
 /**
  * Open `tabs` in a window, at the end of its tree, along with their tree
- * (see `handleImportTree`). Answered with an `ImportTreeResult` once done,
- * and with `undefined` if it fails altogether; `ImportProgressMessage`s
+ * (see `handleImportTree`). Answered with an `OpenTabsResult` once done,
+ * and with `undefined` if it fails altogether; `OpenTabsProgressMessage`s
  * report how far it has got in the meantime.
  */
 export interface ImportTreeMessage {
@@ -98,9 +98,10 @@ export interface ImportTreeMessage {
 }
 
 /**
- * How importing a tree turned out (see `ImportTreeMessage`).
+ * How opening tabs one by one turned out, e.g. importing a tree (see
+ * `ImportTreeMessage`).
  */
-export interface ImportTreeResult {
+export interface OpenTabsResult {
   // How many tabs were to be opened, including every descendant.
   totalCount: number;
   // How many tabs were opened, including those on the unopenable page.
@@ -130,10 +131,11 @@ export type TaborMessage =
 
 /**
  * Sent from the background service worker to the side panel after each tab
- * an `ImportTreeMessage` is to open, whether or not it could be opened.
+ * it’s to open one by one, e.g. for an `ImportTreeMessage`, whether or not
+ * it could be opened.
  */
-export interface ImportProgressMessage {
-  type: "importProgress";
+export interface OpenTabsProgressMessage {
+  type: "openTabsProgress";
   windowId: number;
   processedCount: number;
   totalCount: number;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type {
-  ImportProgressMessage,
-  ImportTreeResult,
+  OpenTabsProgressMessage,
+  OpenTabsResult,
   TaborMessage,
 } from "../../shared/messages";
 import {
@@ -114,9 +114,9 @@ async function pickJsonFile(): Promise<File | undefined> {
 }
 
 /**
- * What to tell about how importing turned out (see `ImportTreeResult`).
+ * What to tell about how importing turned out (see `OpenTabsResult`).
  */
-function describeImportResult(result: ImportTreeResult | undefined): string[] {
+function describeImportResult(result: OpenTabsResult | undefined): string[] {
   if (result === undefined) {
     return ["Importing failed. Some of the tabs may have been opened already."];
   }
@@ -167,7 +167,7 @@ export function ExportImportSubview({
   type ImportState =
     | { step: "preview" }
     | { step: "importing"; processedCount: number }
-    | { step: "done"; result: ImportTreeResult | undefined };
+    | { step: "done"; result: OpenTabsResult | undefined };
 
   const bodyElement = useRef<HTMLDivElement>(null);
   const [importFile, setImportFile] = useState<ImportFile | undefined>(
@@ -190,8 +190,11 @@ export function ExportImportSubview({
       return;
     }
 
-    const listener = (message: ImportProgressMessage): void => {
-      if (message.type !== "importProgress" || message.windowId !== windowId) {
+    const listener = (message: OpenTabsProgressMessage): void => {
+      if (
+        message.type !== "openTabsProgress" ||
+        message.windowId !== windowId
+      ) {
         return;
       }
       setImportState((current) =>
@@ -279,11 +282,11 @@ export function ExportImportSubview({
       windowId,
       tabs: importFile.tabs,
     };
-    let result: ImportTreeResult | undefined;
+    let result: OpenTabsResult | undefined;
     try {
       result = await chrome.runtime.sendMessage<
         TaborMessage,
-        ImportTreeResult | undefined
+        OpenTabsResult | undefined
       >(message);
     } catch (error) {
       console.error("Tabor: failed to import a tree", { error });
