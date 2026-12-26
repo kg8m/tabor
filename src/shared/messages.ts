@@ -25,7 +25,11 @@ export interface MoveNodeMessage {
 }
 
 /**
- * Restore a window’s tree to a previously saved backup snapshot.
+ * Restore a window’s tree to a previously saved backup snapshot, opening
+ * the backup’s tabs missing from the window (see `handleRestoreBackup`).
+ * Answered with an `OpenTabsResult` once done, and with `undefined` if it
+ * fails altogether; `OpenTabsProgressMessage`s report how far it has got in
+ * the meantime.
  */
 export interface RestoreBackupMessage {
   type: "restoreBackup";
@@ -98,8 +102,8 @@ export interface ImportTreeMessage {
 }
 
 /**
- * How opening tabs one by one turned out, e.g. importing a tree (see
- * `ImportTreeMessage`).
+ * How opening tabs one by one turned out, for importing a tree or restoring
+ * a backup (see `ImportTreeMessage` and `RestoreBackupMessage`).
  */
 export interface OpenTabsResult {
   // How many tabs were to be opened, including every descendant.
@@ -131,8 +135,8 @@ export type TaborMessage =
 
 /**
  * Sent from the background service worker to the side panel after each tab
- * it’s to open one by one, e.g. for an `ImportTreeMessage`, whether or not
- * it could be opened.
+ * it’s to open one by one, for an `ImportTreeMessage` or a
+ * `RestoreBackupMessage`, whether or not it could be opened.
  */
 export interface OpenTabsProgressMessage {
   type: "openTabsProgress";

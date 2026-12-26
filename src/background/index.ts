@@ -9,7 +9,11 @@ import {
   saveBackup,
   selectBackupTimestampsToKeep,
 } from "../shared/tree/backup";
-import { restoreBackupTree } from "../shared/tree/backup-restore";
+import {
+  buildBackupRestoreTarget,
+  fillPlaceholder,
+  withoutPlaceholders,
+} from "../shared/tree/backup-restore";
 import {
   addTab,
   moveNodes,
@@ -1609,15 +1613,26 @@ async function syncNativeOrder(
  * the same URL-overlap matching (`matchWindows`) startup restore already
  * relies on for the same reason, rather than assuming the backup’s
  * `windows[windowId]` entry is the right one.
+ *
+ * The backup’s tabs missing from the window are opened one by one, depth
+ * first (see `openTabsOneByOne`), each taking its place in the backup’s tree
+ * (see `backup-restore.ts`). The tabs already open are laid out first and
+ * saved right away, so the side panel shows them in place while the rest
+ * open.
  */
 async function handleRestoreBackup(
   windowId: number,
   timestamp: number,
-): Promise<void> {
+): Promise<OpenTabsResult> {
   await ensureInitialized();
 
   if (isDeletedWindow(windowId)) {
-    return;
+    return {
+      totalCount: 0,
+      openedCount: 0,
+      unopenablePageCount: 0,
+      isAborted: true,
+    };
   }
 
   const backup = await loadBackup(timestamp);
@@ -1639,10 +1654,44 @@ async function handleRestoreBackup(
   const [match] = matchWindows(savedWindows, [{ windowId, tabs: actualTabs }]);
   const savedTree = match?.savedTree ?? { nodes: {}, rootIds: [] };
 
-  const restored = restoreBackupTree(savedTree, getTree(windowId), actualTabs);
-  setTree(windowId, restored);
-  await saveWindowTree(windowId, restored);
-  await syncNativeOrder(restored, windowId);
+  const target = buildBackupRestoreTarget(
+    savedTree,
+    getTree(windowId),
+    actualTabs,
+  );
+  let targetTree = target.tree;
+  const saveTarget = async (): Promise<void> => {
+    const tree = withoutPlaceholders(targetTree);
+    setTree(windowId, tree);
+    await saveWindowTree(windowId, tree);
+  };
+  await saveTarget();
+
+  const result = await openTabsOneByOne(
+    windowId,
+    target.tabsToOpen,
+    async (index, opened) => {
+      const tab = target.tabsToOpen[index];
+      if (tab === undefined) {
+        return;
+      }
+
+      targetTree = fillPlaceholder(targetTree, tab, {
+        id: opened.tabId,
+        url: opened.url,
+        isSuspended: opened.isSuspended,
+        isUnopenablePage: opened.isUnopenablePage,
+      });
+      await saveTarget();
+    },
+  );
+
+  // The tabs were opened at the end of the window (or of its pinned tabs),
+  // not in their places in the tree.
+  if (!result.isAborted) {
+    await syncNativeOrder(getTree(windowId), windowId);
+  }
+  return result;
 }
 
 /**
@@ -1701,6 +1750,7 @@ async function notifyOpenTabsProgress(
 interface PageToOpen {
   url: string;
   title: string;
+  pinned?: boolean;
 }
 
 /**
@@ -1748,6 +1798,7 @@ async function openTabsOneByOne(
         windowId,
         page.url,
         page.title,
+        { pinned: page.pinned },
       );
       if (opened.status === "windowGone") {
         result.isAborted = true;
@@ -2106,10 +2157,19 @@ chrome.runtime.onMessage.addListener(
         break;
       }
       case "restoreBackup": {
-        void enqueue(() =>
-          handleRestoreBackup(message.windowId, message.timestamp),
-        );
-        break;
+        void enqueue(async () => {
+          try {
+            sendResponse(
+              await handleRestoreBackup(message.windowId, message.timestamp),
+            );
+          } catch (error) {
+            console.error("Tabor: failed to restore a backup", { error });
+            // Still answered, so the side panel doesn’t wait forever.
+            sendResponse(undefined);
+          }
+        });
+        // Keeps the message channel open for the answer sent above once done.
+        return true;
       }
       case "registerPendingClose": {
         registerPendingClose(message.windowId, message.tabIds);

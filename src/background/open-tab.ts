@@ -128,9 +128,15 @@ export type OpenTabResult =
 async function tryCreateTab(
   windowId: number,
   url: string,
+  isPinned: boolean,
 ): Promise<number | undefined> {
   try {
-    const tab = await chrome.tabs.create({ windowId, url, active: false });
+    const tab = await chrome.tabs.create({
+      windowId,
+      url,
+      active: false,
+      pinned: isPinned,
+    });
     return tab.id;
   } catch (error) {
     console.error("Tabor: failed to open a tab", { windowId, url, error });
@@ -148,9 +154,10 @@ async function hasWindow(windowId: number): Promise<boolean> {
 }
 
 /**
- * Open a tab for `url` (titled `title`) at the end of window `windowId`,
- * not active, and suspend it as soon as its URL is known—see the top of
- * this file. `watcher` must already be watching (see `createTabUrlWatcher`).
+ * Open a tab for `url` (titled `title`) at the end of window `windowId`, or
+ * at the end of its pinned tabs if `pinned`, not active, and suspend it as
+ * soon as its URL is known—see the top of this file. `watcher` must already
+ * be watching (see `createTabUrlWatcher`).
  *
  * A URL Tabor can’t open is opened on the unopenable page instead: one
  * known upfront (see `getUnopenableReason`), one `chrome.tabs.create()`
@@ -163,6 +170,7 @@ export async function openTabUnloaded(
   windowId: number,
   url: string,
   title: string,
+  { pinned = false }: { pinned?: boolean } = {},
 ): Promise<OpenTabResult> {
   const unopenablePageUrl = buildUnopenablePageUrl(
     chrome.runtime.getURL(UNOPENABLE_PAGE_PATH),
@@ -174,10 +182,11 @@ export async function openTabUnloaded(
   let tabId = await tryCreateTab(
     windowId,
     isUnopenablePage ? unopenablePageUrl : url,
+    pinned,
   );
   if (tabId === undefined && !isUnopenablePage) {
     isUnopenablePage = true;
-    tabId = await tryCreateTab(windowId, unopenablePageUrl);
+    tabId = await tryCreateTab(windowId, unopenablePageUrl, pinned);
   }
   if (tabId === undefined) {
     return (await hasWindow(windowId))

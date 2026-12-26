@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { restoreBackupTree } from "./backup-restore";
+import {
+  buildBackupRestoreTarget,
+  fillPlaceholder,
+  getBackupNodeOpenPage,
+  withoutPlaceholders,
+  type BackupTabToOpen,
+} from "./backup-restore";
 import type { ActualTab } from "./restore";
 import { createNode } from "./test-helpers";
 import type { TreeState } from "./types";
@@ -17,7 +23,45 @@ function actualTab(overrides: Partial<ActualTab> & { id: number }): ActualTab {
   };
 }
 
-describe("restoreBackupTree", () => {
+describe("getBackupNodeOpenPage", () => {
+  it("returns the node’s own page when it has no original page", () => {
+    const node = createNode({
+      id: 100,
+      url: "https://a.com",
+      title: "A",
+      favIconUrl: "https://a.com/favicon.ico",
+    });
+
+    expect(getBackupNodeOpenPage(node)).toEqual({
+      url: "https://a.com",
+      title: "A",
+      favIconUrl: "https://a.com/favicon.ico",
+    });
+  });
+
+  it("returns the node’s original page when it has one", () => {
+    const node = createNode({
+      id: 100,
+      url: "https://a.com/login",
+      title: "Login",
+      favIconUrl: "https://a.com/login.ico",
+      originalPage: {
+        url: "https://a.com/inbox",
+        title: "Inbox",
+        favIconUrl: "https://a.com/inbox.ico",
+        shouldReturn: false,
+      },
+    });
+
+    expect(getBackupNodeOpenPage(node)).toEqual({
+      url: "https://a.com/inbox",
+      title: "Inbox",
+      favIconUrl: "https://a.com/inbox.ico",
+    });
+  });
+});
+
+describe("buildBackupRestoreTarget", () => {
   it("lays matched tabs out in the backup’s tree, with their actual state", () => {
     // Backup: B(id=200) -> A(id=100)
     const backupTree: TreeState = {
@@ -41,7 +85,7 @@ describe("restoreBackupTree", () => {
       rootIds: [1, 2],
     };
 
-    const result = restoreBackupTree(backupTree, currentTree, [
+    const { tree: result } = buildBackupRestoreTarget(backupTree, currentTree, [
       actualTab({ id: 1, url: "https://a.com" }),
       actualTab({ id: 2, url: "https://b.com", suspended: true }),
     ]);
@@ -60,20 +104,26 @@ describe("restoreBackupTree", () => {
     expect(result.nodes[1]?.parentId).toBe(2);
   });
 
-  it("drops a backup’s node with no matching tab and promotes its children", () => {
-    // Backup: A(id=100) -> X(id=300) -> B(id=200)
+  it("keeps the backup’s nodes with no matching tab in their places as placeholders, numbered depth first", () => {
+    // Backup: A(id=100) -> X(id=300) -> [B(id=200), Y(id=400)], Z(id=500)
     const backupTree: TreeState = {
       nodes: {
         100: createNode({ id: 100, url: "https://a.com", childIds: [300] }),
         300: createNode({
           id: 300,
           url: "https://x.com",
+          title: "X",
+          favIconUrl: "https://x.com/favicon.ico",
           parentId: 100,
-          childIds: [200],
+          childIds: [200, 400],
+          collapsed: true,
+          note: "memo",
         }),
         200: createNode({ id: 200, url: "https://b.com", parentId: 300 }),
+        400: createNode({ id: 400, url: "https://y.com", parentId: 300 }),
+        500: createNode({ id: 500, url: "https://z.com" }),
       },
-      rootIds: [100],
+      rootIds: [100, 500],
     };
     const currentTree: TreeState = {
       nodes: {
@@ -83,14 +133,119 @@ describe("restoreBackupTree", () => {
       rootIds: [1, 2],
     };
 
-    const result = restoreBackupTree(backupTree, currentTree, [
-      actualTab({ id: 1, url: "https://a.com" }),
-      actualTab({ id: 2, url: "https://b.com" }),
-    ]);
+    const { tree, tabsToOpen } = buildBackupRestoreTarget(
+      backupTree,
+      currentTree,
+      [
+        actualTab({ id: 1, url: "https://a.com" }),
+        actualTab({ id: 2, url: "https://b.com" }),
+      ],
+    );
 
-    expect(result.rootIds).toEqual([1]);
-    expect(result.nodes[1]?.childIds).toEqual([2]);
-    expect(Object.keys(result.nodes)).toHaveLength(2);
+    expect(tree.rootIds).toEqual([1, -3]);
+    expect(tree.nodes[1]?.childIds).toEqual([-1]);
+    expect(tree.nodes[-1]).toEqual(
+      createNode({
+        id: -1,
+        url: "https://x.com",
+        title: "X",
+        favIconUrl: "https://x.com/favicon.ico",
+        parentId: 1,
+        childIds: [2, -2],
+        suspended: true,
+        collapsed: true,
+        note: "memo",
+      }),
+    );
+    expect(tree.nodes[2]?.parentId).toBe(-1);
+    expect(tabsToOpen).toEqual([
+      {
+        placeholderId: -1,
+        url: "https://x.com",
+        title: "X",
+        favIconUrl: "https://x.com/favicon.ico",
+        pinned: false,
+      },
+      {
+        placeholderId: -2,
+        url: "https://y.com",
+        title: "Tab 400",
+        favIconUrl: undefined,
+        pinned: false,
+      },
+      {
+        placeholderId: -3,
+        url: "https://z.com",
+        title: "Tab 500",
+        favIconUrl: undefined,
+        pinned: false,
+      },
+    ]);
+  });
+
+  it("keeps a pinned node with no matching tab among the pinned tabs, to open pinned", () => {
+    // Backup: pinned P1(id=900), pinned P2(id=901), A(id=100)
+    const backupTree: TreeState = {
+      nodes: {
+        900: createNode({ id: 900, url: "https://p1.com", pinned: true }),
+        901: createNode({ id: 901, url: "https://p2.com", pinned: true }),
+        100: createNode({ id: 100, url: "https://a.com" }),
+      },
+      rootIds: [900, 901, 100],
+    };
+    const currentTree: TreeState = {
+      nodes: {
+        8: createNode({ id: 8, url: "https://p2.com", pinned: true }),
+        1: createNode({ id: 1, url: "https://a.com" }),
+      },
+      rootIds: [8, 1],
+    };
+
+    const { tree, tabsToOpen } = buildBackupRestoreTarget(
+      backupTree,
+      currentTree,
+      [
+        actualTab({ id: 8, url: "https://p2.com", pinned: true }),
+        actualTab({ id: 1, url: "https://a.com" }),
+      ],
+    );
+
+    expect(tree.rootIds).toEqual([-1, 8, 1]);
+    expect(tree.nodes[-1]?.pinned).toBe(true);
+    expect(tabsToOpen).toMatchObject([{ placeholderId: -1, pinned: true }]);
+  });
+
+  it("opens a node with no matching tab on its original page", () => {
+    const backupTree: TreeState = {
+      nodes: {
+        100: createNode({
+          id: 100,
+          url: "https://a.com/login",
+          title: "Login",
+          originalPage: {
+            url: "https://a.com/inbox",
+            title: "Inbox",
+            favIconUrl: undefined,
+            shouldReturn: false,
+          },
+        }),
+      },
+      rootIds: [100],
+    };
+
+    const { tree, tabsToOpen } = buildBackupRestoreTarget(
+      backupTree,
+      { nodes: {}, rootIds: [] },
+      [],
+    );
+
+    expect(tree.nodes[-1]).toMatchObject({
+      url: "https://a.com/inbox",
+      title: "Inbox",
+    });
+    expect(tabsToOpen).toMatchObject([
+      { placeholderId: -1, url: "https://a.com/inbox", title: "Inbox" },
+    ]);
   });
 
   it("keeps the current parent/child relationships between tabs the backup doesn’t know", () => {
@@ -108,7 +263,7 @@ describe("restoreBackupTree", () => {
       rootIds: [1, 11],
     };
 
-    const result = restoreBackupTree(backupTree, currentTree, [
+    const { tree: result } = buildBackupRestoreTarget(backupTree, currentTree, [
       actualTab({ id: 1, url: "https://a.com" }),
       actualTab({ id: 11 }),
       actualTab({ id: 12 }),
@@ -139,7 +294,7 @@ describe("restoreBackupTree", () => {
       rootIds: [1, 2],
     };
 
-    const result = restoreBackupTree(backupTree, currentTree, [
+    const { tree: result } = buildBackupRestoreTarget(backupTree, currentTree, [
       actualTab({ id: 1, url: "https://a.com" }),
       actualTab({ id: 11 }),
       actualTab({ id: 12 }),
@@ -178,7 +333,7 @@ describe("restoreBackupTree", () => {
       rootIds: [9],
     };
 
-    const result = restoreBackupTree(backupTree, currentTree, [
+    const { tree: result } = buildBackupRestoreTarget(backupTree, currentTree, [
       actualTab({ id: 9, url: "https://p.com" }),
       actualTab({ id: 1, url: "https://a.com" }),
       actualTab({ id: 11 }),
@@ -209,7 +364,7 @@ describe("restoreBackupTree", () => {
       rootIds: [9],
     };
 
-    const result = restoreBackupTree(backupTree, currentTree, [
+    const { tree: result } = buildBackupRestoreTarget(backupTree, currentTree, [
       actualTab({ id: 9, url: "https://p.com" }),
       actualTab({ id: 1, url: "https://a.com" }),
       actualTab({ id: 2, url: "https://b.com" }),
@@ -241,7 +396,7 @@ describe("restoreBackupTree", () => {
       rootIds: [9],
     };
 
-    const result = restoreBackupTree(backupTree, currentTree, [
+    const { tree: result } = buildBackupRestoreTarget(backupTree, currentTree, [
       actualTab({ id: 9, url: "https://p.com" }),
       actualTab({ id: 2, url: "https://b.com" }),
       actualTab({ id: 11 }),
@@ -271,7 +426,7 @@ describe("restoreBackupTree", () => {
       rootIds: [11, 9, 1],
     };
 
-    const result = restoreBackupTree(backupTree, currentTree, [
+    const { tree: result } = buildBackupRestoreTarget(backupTree, currentTree, [
       actualTab({ id: 9, url: "https://p.com", pinned: true }),
       actualTab({ id: 11 }),
       actualTab({ id: 1, url: "https://a.com" }),
@@ -301,7 +456,7 @@ describe("restoreBackupTree", () => {
       rootIds: [9, 11, 8, 1],
     };
 
-    const result = restoreBackupTree(backupTree, currentTree, [
+    const { tree: result } = buildBackupRestoreTarget(backupTree, currentTree, [
       actualTab({ id: 9, url: "https://p1.com", pinned: true }),
       actualTab({ id: 8, url: "https://p2.com", pinned: true }),
       actualTab({ id: 11 }),
@@ -332,7 +487,7 @@ describe("restoreBackupTree", () => {
       rootIds: [1, 5, 2],
     };
 
-    const result = restoreBackupTree(backupTree, currentTree, [
+    const { tree: result } = buildBackupRestoreTarget(backupTree, currentTree, [
       actualTab({ id: 1, url: "https://a.com" }),
       actualTab({ id: 11 }),
       actualTab({ id: 12 }),
@@ -366,7 +521,7 @@ describe("restoreBackupTree", () => {
       rootIds: [11],
     };
 
-    const result = restoreBackupTree(backupTree, currentTree, [
+    const { tree: result } = buildBackupRestoreTarget(backupTree, currentTree, [
       actualTab({
         id: 11,
         url: "https://u.com/login",
@@ -405,7 +560,7 @@ describe("restoreBackupTree", () => {
       rootIds: [1, 2],
     };
 
-    const result = restoreBackupTree(backupTree, currentTree, [
+    const { tree: result } = buildBackupRestoreTarget(backupTree, currentTree, [
       actualTab({ id: 1, url: "https://a.com" }),
       actualTab({ id: 3 }),
       actualTab({ id: 2, url: "https://b.com" }),
@@ -413,5 +568,132 @@ describe("restoreBackupTree", () => {
 
     expect(result.rootIds).toEqual([1, 3, 2]);
     expect(result.nodes[3]?.parentId).toBeNull();
+  });
+});
+
+describe("withoutPlaceholders", () => {
+  it("removes placeholders, promoting their children in their places", () => {
+    // A(id=1) -> X(id=-1) -> [B(id=2), Y(id=-2) -> C(id=3)], Z(id=-3)
+    const tree: TreeState = {
+      nodes: {
+        1: createNode({ id: 1, childIds: [-1] }),
+        [-1]: createNode({ id: -1, parentId: 1, childIds: [2, -2] }),
+        2: createNode({ id: 2, parentId: -1 }),
+        [-2]: createNode({ id: -2, parentId: -1, childIds: [3] }),
+        3: createNode({ id: 3, parentId: -2 }),
+        [-3]: createNode({ id: -3 }),
+      },
+      rootIds: [1, -3],
+    };
+
+    const result = withoutPlaceholders(tree);
+
+    expect(result).toEqual({
+      nodes: {
+        1: createNode({ id: 1, childIds: [2, 3] }),
+        2: createNode({ id: 2, parentId: 1 }),
+        3: createNode({ id: 3, parentId: 1 }),
+      },
+      rootIds: [1],
+    });
+  });
+});
+
+describe("fillPlaceholder", () => {
+  const tabToOpen: BackupTabToOpen = {
+    placeholderId: -1,
+    url: "https://x.com/inbox",
+    title: "Inbox",
+    favIconUrl: "https://x.com/favicon.ico",
+    pinned: false,
+  };
+  // A(id=1) -> X(id=-1) -> B(id=2), C(id=3)
+  const tree: TreeState = {
+    nodes: {
+      1: createNode({ id: 1, childIds: [-1, 3] }),
+      [-1]: createNode({
+        id: -1,
+        url: "https://x.com/inbox",
+        title: "Inbox",
+        favIconUrl: "https://x.com/favicon.ico",
+        parentId: 1,
+        childIds: [2],
+        suspended: true,
+        collapsed: true,
+        note: "memo",
+      }),
+      2: createNode({ id: 2, parentId: -1 }),
+      3: createNode({ id: 3, parentId: 1 }),
+    },
+    rootIds: [1],
+  };
+
+  it("puts the opened tab in its placeholder’s place, with its page as its original page", () => {
+    const result = fillPlaceholder(tree, tabToOpen, {
+      id: 10,
+      url: "https://x.com/login",
+      isSuspended: true,
+      isUnopenablePage: false,
+    });
+
+    expect(result.nodes[1]?.childIds).toEqual([10, 3]);
+    expect(result.nodes[2]?.parentId).toBe(10);
+    expect(result.nodes[-1]).toBeUndefined();
+    expect(result.nodes[10]).toEqual(
+      createNode({
+        id: 10,
+        url: "https://x.com/login",
+        title: "Inbox",
+        favIconUrl: "https://x.com/favicon.ico",
+        parentId: 1,
+        childIds: [2],
+        suspended: true,
+        collapsed: true,
+        note: "memo",
+        originalPage: {
+          url: "https://x.com/inbox",
+          title: "Inbox",
+          favIconUrl: "https://x.com/favicon.ico",
+          shouldReturn: true,
+        },
+      }),
+    );
+  });
+
+  it("leaves a tab still loading as such", () => {
+    const result = fillPlaceholder(tree, tabToOpen, {
+      id: 10,
+      url: "https://x.com/inbox",
+      isSuspended: false,
+      isUnopenablePage: false,
+    });
+
+    expect(result.nodes[10]).toMatchObject({ loading: true, suspended: false });
+  });
+
+  it("gives a tab opened on the unopenable page no original page", () => {
+    const result = fillPlaceholder(tree, tabToOpen, {
+      id: 10,
+      url: "chrome-extension://tabor/src/unopenable/index.html",
+      isSuspended: true,
+      isUnopenablePage: true,
+    });
+
+    expect(result.nodes[10]?.originalPage).toBeNull();
+  });
+
+  it("returns the tree as it is when the placeholder isn’t there", () => {
+    const result = fillPlaceholder(
+      tree,
+      { ...tabToOpen, placeholderId: -9 },
+      {
+        id: 10,
+        url: "https://x.com/inbox",
+        isSuspended: true,
+        isUnopenablePage: false,
+      },
+    );
+
+    expect(result).toBe(tree);
   });
 });

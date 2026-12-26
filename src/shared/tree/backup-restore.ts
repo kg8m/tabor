@@ -1,3 +1,5 @@
+import type { ImportedTab } from "./import";
+import { removeTab, replaceTabId } from "./mutations";
 import {
   addUnmatchedAsRoots,
   applyMatches,
@@ -13,13 +15,55 @@ import type { TabNode, TreeState } from "./types";
 // (see `restoreTree`). Unlike at startup, the window already has a tree of
 // its own, which holds the parent/child relationships of tabs the backup
 // doesn’t know, e.g. ones opened since it was taken. Restoring shouldn’t
-// break those apart, as they have nothing to do with the backup.
+// break those apart, as they have nothing to do with the backup. The
+// backup’s tabs missing from the window are opened anew, in their places in
+// the backup’s tree.
+//
+// The tree to end up with (the “target”) is built upfront, with each tab to
+// open standing in as a node with a made-up, negative ID (a “placeholder”).
+// Each placeholder then takes over its tab’s ID once the tab is open.
+// Building the target as tabs open instead would mean moving a matched tab
+// back under its parent once that parent opens, having had it promoted in
+// the meantime. Placeholders never leave the target, which is kept in
+// memory: what’s saved is the target without them (see
+// `withoutPlaceholders`), so none can outlive the service worker.
 
 /**
- * `backupTree` applied to the window’s tabs as they stand: its nodes are
- * matched to `actualTabs` by URL the same way as at startup (see
- * `restoreTree`), and laid out in its own tree. Saved nodes with no matching
- * tab are dropped, promoting their children.
+ * The page to open a tab for `node` on, missing from the window when
+ * restoring a backup: the node’s original page if it has one, as the node’s
+ * own URL is then e.g. the login page it got redirected to, which would be
+ * pointless to open.
+ */
+export function getBackupNodeOpenPage(
+  node: TabNode,
+): Pick<TabNode, "url" | "title" | "favIconUrl"> {
+  const page = node.originalPage ?? node;
+  return { url: page.url, title: page.title, favIconUrl: page.favIconUrl };
+}
+
+/**
+ * A tab to open when restoring a backup, standing in the target tree as
+ * the node `placeholderId`.
+ */
+export interface BackupTabToOpen {
+  placeholderId: number;
+  url: string;
+  title: string;
+  favIconUrl: string | undefined;
+  pinned: boolean;
+}
+
+/**
+ * The tree to end up with when restoring `backupTree` to the window’s tabs
+ * as they stand, along with the tabs to open for it, in the order to open
+ * them in—see the top of this file.
+ *
+ * The backup’s nodes are matched to `actualTabs` by URL the same way as at
+ * startup (see `restoreTree`), and laid out in its own tree. Each node with
+ * no matching tab is kept in its place as a placeholder, numbered from -1
+ * depth first, so that a parent always comes before its children. It
+ * carries its page (see `getBackupNodeOpenPage`), its pinned state, note and
+ * collapsed state, and stands for a suspended tab.
  *
  * A tab the backup doesn’t know keeps its parent in `currentTree`, the
  * window’s tree as it stands, whether or not its parent is in the backup:
@@ -29,14 +73,45 @@ import type { TabNode, TreeState } from "./types";
  * all (e.g. one whose `onCreated` is still queued up) goes where it actually
  * sits in the tab strip, as a root, the same as at startup.
  */
-export function restoreBackupTree(
+export function buildBackupRestoreTarget(
   backupTree: TreeState,
   currentTree: TreeState,
   actualTabs: readonly ActualTab[],
-): TreeState {
+): { tree: TreeState; tabsToOpen: BackupTabToOpen[] } {
   const session = createRestoreSession(backupTree);
   const unmatchedActualTabs = matchActualTabs(session, actualTabs);
-  let result = applyMatches(backupTree, session.matchedIds, actualTabs);
+
+  const tabsToOpen: BackupTabToOpen[] = [];
+  const idsInTarget = new Map(session.matchedIds);
+  for (const node of flattenDepthFirst(backupTree)) {
+    if (idsInTarget.has(node.id)) {
+      continue;
+    }
+    const placeholderId = -(tabsToOpen.length + 1);
+    idsInTarget.set(node.id, placeholderId);
+    tabsToOpen.push({
+      placeholderId,
+      ...getBackupNodeOpenPage(node),
+      pinned: node.pinned,
+    });
+  }
+
+  // Each placeholder stands in for its tab as an actual tab would, so that
+  // `applyMatches` lays it out along with the matched ones.
+  const placeholderTabs: ActualTab[] = tabsToOpen.map((tab) => ({
+    id: tab.placeholderId,
+    url: tab.url,
+    title: tab.title,
+    favIconUrl: tab.favIconUrl,
+    pinned: tab.pinned,
+    loading: false,
+    suspended: true,
+    audible: false,
+  }));
+  let result = applyMatches(backupTree, idsInTarget, [
+    ...actualTabs,
+    ...placeholderTabs,
+  ]);
 
   const unmatchedById = new Map(
     unmatchedActualTabs.map((tab) => [tab.id, tab]),
@@ -57,18 +132,80 @@ export function restoreBackupTree(
     unmatchedById.delete(currentNode.id);
   }
 
-  return addUnmatchedAsRoots(
+  result = addUnmatchedAsRoots(
     result,
     unmatchedActualTabs.filter((tab) => unmatchedById.has(tab.id)),
     actualTabs,
   );
+  return { tree: result, tabsToOpen };
+}
+
+function isPlaceholderId(id: number): boolean {
+  return id < 0;
+}
+
+/**
+ * `tree` without its placeholders (see the top of this file), each of their
+ * children promoted in their place the same way as by `removeTab`. This is
+ * the tree to save while some tabs are still to open, and once done, without
+ * those that couldn’t be opened.
+ */
+export function withoutPlaceholders(tree: TreeState): TreeState {
+  let result = tree;
+  for (const node of Object.values(tree.nodes)) {
+    if (isPlaceholderId(node.id)) {
+      result = removeTab(result, node.id);
+    }
+  }
+  return result;
+}
+
+/**
+ * `tree` with `opened`, the tab just opened for `tab`, in the place of its
+ * placeholder, keeping its children and its note, collapsed and pinned
+ * state. Like an imported tab (see `addImportedTab`), it gets `tab`’s page
+ * as its original page, to be taken back there once activated in case it
+ * got redirected—unless it was opened on the unopenable page instead.
+ */
+export function fillPlaceholder(
+  tree: TreeState,
+  tab: BackupTabToOpen,
+  opened: ImportedTab,
+): TreeState {
+  const replaced = replaceTabId(tree, tab.placeholderId, opened.id, {
+    url: opened.url,
+    loading: !opened.isSuspended,
+    suspended: opened.isSuspended,
+  });
+  const node = replaced.nodes[opened.id];
+  if (replaced === tree || node === undefined) {
+    return tree;
+  }
+
+  return {
+    ...replaced,
+    nodes: {
+      ...replaced.nodes,
+      [opened.id]: {
+        ...node,
+        originalPage: opened.isUnopenablePage
+          ? null
+          : {
+              url: tab.url,
+              title: tab.title,
+              favIconUrl: tab.favIconUrl,
+              shouldReturn: true,
+            },
+      },
+    },
+  };
 }
 
 /**
  * Insert `actualTab`, which `currentNode` stands for in `currentTree`, into
  * `tree` under its parent in `currentTree`, right after the nearest sibling
  * before it there still under the same parent in `tree`—see
- * `restoreBackupTree`. Keeps `currentNode`’s own values, e.g. its note.
+ * `buildBackupRestoreTarget`. Keeps `currentNode`’s own values, e.g. its note.
  */
 function insertKeepingCurrentPlace(
   tree: TreeState,
