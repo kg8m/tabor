@@ -133,23 +133,14 @@ export function addStraggler(
 }
 
 /**
- * Reconcile a saved tree with the tabs actually open at startup, matching
- * them up by URL order (tab IDs change across browser restarts).
- *
- * Saved nodes with no matching actual tab are dropped, promoting their
- * children (same rule as `removeTab`). Actual tabs with no matching saved
- * node are appended as flat new root tabs, in their actual order.
- *
- * Pass a `session` (from `createRestoreSession`) to keep its leftover
- * saved-node queues around afterward, so `matchStraggler` can consult the
- * same state once more of the saved tabs show up.
+ * Match `actualTabs` against `session`’s leftover saved nodes by URL, in
+ * order, recording each match in `session.matchedIds`. Returns the actual
+ * tabs left unmatched, in their order.
  */
-export function restoreTree(
-  savedTree: TreeState,
-  actualTabs: ActualTab[],
-  session: RestoreSession = createRestoreSession(savedTree),
-): TreeState {
-  const savedIdToActualId = session.matchedIds;
+export function matchActualTabs(
+  session: RestoreSession,
+  actualTabs: readonly ActualTab[],
+): ActualTab[] {
   const unmatchedActualTabs: ActualTab[] = [];
 
   for (const actualTab of actualTabs) {
@@ -157,10 +148,24 @@ export function restoreTree(
     if (savedNode === undefined) {
       unmatchedActualTabs.push(actualTab);
     } else {
-      savedIdToActualId.set(savedNode.id, actualTab.id);
+      session.matchedIds.set(savedNode.id, actualTab.id);
     }
   }
 
+  return unmatchedActualTabs;
+}
+
+/**
+ * `savedTree` reduced to the saved nodes matched to actual tabs (see
+ * `matchActualTabs`), each under its actual tab’s ID and with its actual
+ * state. Saved nodes with no matching actual tab are dropped, promoting
+ * their children (same rule as `removeTab`).
+ */
+export function applyMatches(
+  savedTree: TreeState,
+  savedIdToActualId: ReadonlyMap<number, number>,
+  actualTabs: readonly ActualTab[],
+): TreeState {
   let tree = savedTree;
   for (const node of flattenDepthFirst(savedTree)) {
     if (!savedIdToActualId.has(node.id)) {
@@ -208,6 +213,41 @@ export function restoreTree(
     .map((id) => savedIdToActualId.get(id))
     .filter((id): id is number => id !== undefined);
 
+  return { nodes, rootIds };
+}
+
+/**
+ * Reconcile a saved tree with the tabs actually open at startup, matching
+ * them up by URL order (tab IDs change across browser restarts).
+ *
+ * Saved nodes with no matching actual tab are dropped, promoting their
+ * children (same rule as `removeTab`). Actual tabs with no matching saved
+ * node are appended as flat new root tabs, in their actual order.
+ *
+ * Pass a `session` (from `createRestoreSession`) to keep its leftover
+ * saved-node queues around afterward, so `matchStraggler` can consult the
+ * same state once more of the saved tabs show up.
+ */
+export function restoreTree(
+  savedTree: TreeState,
+  actualTabs: ActualTab[],
+  session: RestoreSession = createRestoreSession(savedTree),
+): TreeState {
+  const unmatchedActualTabs = matchActualTabs(session, actualTabs);
+  const matched = applyMatches(savedTree, session.matchedIds, actualTabs);
+  return addUnmatchedAsRoots(matched, unmatchedActualTabs, actualTabs);
+}
+
+/**
+ * Add `unmatchedActualTabs` to `tree` as roots, each placed where it
+ * actually sits in the tab strip among `actualTabs`. Every other actual tab
+ * is expected to be in `tree` already.
+ */
+export function addUnmatchedAsRoots(
+  tree: TreeState,
+  unmatchedActualTabs: readonly ActualTab[],
+  actualTabs: readonly ActualTab[],
+): TreeState {
   // The native order actual tabs are already in (`chrome.tabs.query`
   // returns them in tab-strip order), restricted to non-pinned tabs—the
   // same convention `reorderFromNativeMove`’s callers use elsewhere (see
@@ -217,7 +257,7 @@ export function restoreTree(
     .filter((tab) => !tab.pinned)
     .map((tab) => tab.id);
 
-  let result: TreeState = { nodes, rootIds };
+  let result = tree;
   for (const actualTab of unmatchedActualTabs) {
     result = addTab(result, actualTab, null);
 
@@ -227,8 +267,9 @@ export function restoreTree(
     // the saved tree. Reuse `reorderFromNativeMove`’s placement logic,
     // driven by this same tab’s real position in `actualTabs`, to correct
     // that. Every tab that precedes it in `nonPinnedNativeOrder` is
-    // already in `result.nodes` by this point—either matched above, or
-    // added and repositioned by an earlier iteration of this same loop.
+    // already in `result.nodes` by this point—either in `tree` from the
+    // start, or added and repositioned by an earlier iteration of this same
+    // loop.
     if (!actualTab.pinned) {
       result = reorderFromNativeMove(
         result,

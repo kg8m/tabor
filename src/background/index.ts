@@ -9,6 +9,7 @@ import {
   saveBackup,
   selectBackupTimestampsToKeep,
 } from "../shared/tree/backup";
+import { restoreBackupTree } from "../shared/tree/backup-restore";
 import {
   addTab,
   moveNodes,
@@ -1638,7 +1639,7 @@ async function handleRestoreBackup(
   const [match] = matchWindows(savedWindows, [{ windowId, tabs: actualTabs }]);
   const savedTree = match?.savedTree ?? { nodes: {}, rootIds: [] };
 
-  const restored = restoreTree(savedTree, actualTabs);
+  const restored = restoreBackupTree(savedTree, getTree(windowId), actualTabs);
   setTree(windowId, restored);
   await saveWindowTree(windowId, restored);
   await syncNativeOrder(restored, windowId);
