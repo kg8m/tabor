@@ -974,8 +974,18 @@ button.tab-node__toggle {
   cursor: pointer;
 }
 
-.subview__item:hover {
+.subview__item:enabled:hover {
   background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.subview__item:disabled {
+  cursor: default;
+}
+
+/* The selected one isn’t dimmed, as it’s what’s being acted on, or has just
+   been: e.g. the backup being restored (see `BackupHistorySubview`). */
+.subview__item:disabled:not(.subview__item--selected) {
+  opacity: 0.5;
 }
 
 .subview__item--selected {
