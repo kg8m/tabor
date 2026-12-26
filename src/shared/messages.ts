@@ -25,8 +25,9 @@ export interface MoveNodeMessage {
 }
 
 /**
- * Restore a window’s tree to a previously saved backup snapshot, opening
- * the backup’s tabs missing from the window (see `handleRestoreBackup`).
+ * Restore a window’s tree to one of the windows in a previously saved backup
+ * snapshot, opening its tabs missing from the window (see
+ * `handleRestoreBackup`).
  * Answered with an `OpenTabsResult` once done, and with `undefined` if it
  * fails altogether; `OpenTabsProgressMessage`s report how far it has got in
  * the meantime.
@@ -35,6 +36,9 @@ export interface RestoreBackupMessage {
   type: "restoreBackup";
   windowId: number;
   timestamp: number;
+  // Which of the backup’s windows to restore, by its key in
+  // `BackupSnapshot.windows`. Not the ID of any window open now.
+  backupWindowId: number;
 }
 
 /**

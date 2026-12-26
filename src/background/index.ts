@@ -12,7 +12,6 @@ import {
 import {
   buildBackupRestoreTarget,
   fillPlaceholder,
-  findBackupWindowId,
   withoutPlaceholders,
 } from "../shared/tree/backup-restore";
 import {
@@ -1609,9 +1608,9 @@ async function syncNativeOrder(
  * state stays whatever it actually is now rather than reverting to the
  * backup’s.
  *
- * Which of the backup’s windows is this one is up to `findBackupWindowId`,
- * rather than assuming the backup’s `windows[windowId]` entry is the right
- * one: like tab IDs, window IDs don’t survive a browser restart.
+ * Which of the backup’s windows to restore is up to the side panel, which
+ * shows a preview of it and lets another be chosen: working it out anew here
+ * could end up restoring a different one than previewed.
  *
  * The backup’s tabs missing from the window are opened one by one, depth
  * first (see `openTabsOneByOne`), each taking its place in the backup’s tree
@@ -1622,6 +1621,7 @@ async function syncNativeOrder(
 async function handleRestoreBackup(
   windowId: number,
   timestamp: number,
+  backupWindowId: number,
 ): Promise<OpenTabsResult> {
   await ensureInitialized();
 
@@ -1634,24 +1634,20 @@ async function handleRestoreBackup(
     };
   }
 
-  const backupWindows = (await loadBackup(timestamp)) ?? {};
+  const backupWindows = await loadBackup(timestamp);
+  const backupTree = backupWindows?.[backupWindowId]?.tree;
+  if (backupTree === undefined) {
+    // E.g. thinned out between being chosen and this running.
+    throw new Error("The backup to restore is gone");
+  }
 
   const queriedTabs = await chrome.tabs.query({ windowId });
   const actualTabs = queriedTabs
     .filter((tab) => !isTaborOwnTab(tab))
     .map((tab) => toActualTab(tab));
 
-  const backupWindowId = findBackupWindowId(
-    backupWindows,
-    getTreeId(windowId),
-    actualTabs,
-  );
-  const savedTree = (backupWindowId === undefined
-    ? undefined
-    : backupWindows[backupWindowId]?.tree) ?? { nodes: {}, rootIds: [] };
-
   const target = buildBackupRestoreTarget(
-    savedTree,
+    backupTree,
     getTree(windowId),
     actualTabs,
   );
@@ -2161,7 +2157,11 @@ chrome.runtime.onMessage.addListener(
         void enqueue(async () => {
           try {
             sendResponse(
-              await handleRestoreBackup(message.windowId, message.timestamp),
+              await handleRestoreBackup(
+                message.windowId,
+                message.timestamp,
+                message.backupWindowId,
+              ),
             );
           } catch (error) {
             console.error("Tabor: failed to restore a backup", { error });

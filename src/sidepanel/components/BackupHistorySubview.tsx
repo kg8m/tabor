@@ -12,6 +12,10 @@ import {
   findMissingBackupNodes,
   getBackupNodeOpenPage,
 } from "../../shared/tree/backup-restore";
+import {
+  getPinnedNodes,
+  getUnpinnedRootNodes,
+} from "../../shared/tree/queries";
 import type { ActualTab } from "../../shared/tree/restore";
 import { loadTreeIdForWindow } from "../../shared/tree/storage";
 import type { TreeState } from "../../shared/tree/types";
@@ -25,11 +29,24 @@ import {
 import { SubviewFrame } from "./SubviewFrame";
 import { TreePreview } from "./TreePreview";
 
-const EMPTY_TREE: TreeState = { nodes: {}, rootIds: [] };
-
 interface BackupHistorySubviewProps {
   windowId: number | undefined;
   onClose: () => void;
+}
+
+/**
+ * What to call one of a backup’s windows when choosing among them: how many
+ * tabs it has, and the title of its first tab. An unpinned one if there’s
+ * any, as pinned tabs are more likely to be alike across windows.
+ */
+function describeBackupWindow(tree: TreeState): string {
+  const tabCount = formatTabCount(Object.keys(tree.nodes).length);
+  const [firstNode] = [...getUnpinnedRootNodes(tree), ...getPinnedNodes(tree)];
+  if (firstNode === undefined) {
+    return tabCount;
+  }
+  const page = getBackupNodeOpenPage(firstNode);
+  return `${tabCount}: ${page.title || page.url}`;
 }
 
 /**
@@ -43,6 +60,11 @@ interface BackupHistorySubviewProps {
  * `restoreBackup` message), since only it holds the live in-memory tree
  * store `setTree` needs to update in place, and it alone can safely
  * re-sync the native tab order afterward.
+ *
+ * The backup’s window that seems to be this one (see `findBackupWindowId`) is
+ * chosen upfront, but any other can be chosen instead, e.g. one closed since
+ * whose tabs are to be reopened here. With none that seems to be this one,
+ * one has to be chosen before restoring.
  *
  * The preview sets apart the backup’s tabs missing from this window, which
  * restoring is to open, and tells how many there are. With none to open,
@@ -80,6 +102,12 @@ export function BackupHistorySubview({
   const [selectedTimestamp, setSelectedTimestamp] = useState<number | null>(
     null,
   );
+  // The window chosen by hand among a backup’s, along with that backup: the
+  // choice only applies to it, as another may key the same window
+  // differently (see `BackupSnapshot`).
+  const [chosenWindow, setChosenWindow] = useState<
+    { timestamp: number; backupWindowId: number } | undefined
+  >(undefined);
   // This window’s tabs and tree ID, used to find which of a backup’s windows
   // is actually this one (see `findBackupWindowId`).
   const [actualTabs, setActualTabs] = useState<ActualTab[] | undefined>(
@@ -209,18 +237,29 @@ export function BackupHistorySubview({
   const selectedBackup = backups?.find(
     (backup) => backup.timestamp === selectedTimestamp,
   );
-  const backupWindowId =
+  const matchedWindowId =
     selectedBackup === undefined || actualTabs === undefined
       ? undefined
       : findBackupWindowId(selectedBackup.windows, treeId, actualTabs);
-  // `undefined` while still loading, and empty if none of the backup’s
-  // windows seems to be this one.
+  const backupWindowId =
+    chosenWindow !== undefined && chosenWindow.timestamp === selectedTimestamp
+      ? chosenWindow.backupWindowId
+      : matchedWindowId;
   const previewTree =
-    selectedBackup === undefined || actualTabs === undefined
+    backupWindowId === undefined
       ? undefined
-      : ((backupWindowId === undefined
-          ? undefined
-          : selectedBackup.windows[backupWindowId]?.tree) ?? EMPTY_TREE);
+      : selectedBackup?.windows[backupWindowId]?.tree;
+  const backupWindows =
+    selectedBackup === undefined || actualTabs === undefined
+      ? []
+      : Object.entries(selectedBackup.windows).map(([id, { tree }]) => ({
+          id: Number(id),
+          tree,
+        }));
+  // With just the one that seems to be this window, there’s nothing to choose.
+  const isWindowPickerShown =
+    backupWindows.length > 1 ||
+    (backupWindows.length === 1 && matchedWindowId === undefined);
   // The backup’s nodes whose tabs restoring is to open, as of when this
   // window’s tabs were queried. The background service worker works them
   // out anew once restoring, so the number actually opened may differ.
@@ -277,7 +316,11 @@ export function BackupHistorySubview({
   };
 
   const handleRestore = async (): Promise<void> => {
-    if (windowId === undefined || selectedTimestamp === null) {
+    if (
+      windowId === undefined ||
+      selectedTimestamp === null ||
+      backupWindowId === undefined
+    ) {
       return;
     }
 
@@ -285,6 +328,7 @@ export function BackupHistorySubview({
       type: "restoreBackup",
       windowId,
       timestamp: selectedTimestamp,
+      backupWindowId,
     };
     if (missingNodes.length === 0) {
       void chrome.runtime.sendMessage(message);
@@ -345,7 +389,7 @@ export function BackupHistorySubview({
             <button
               type="button"
               className="subview__primary-action"
-              disabled={!isIdle || selectedTimestamp === null}
+              disabled={!isIdle || previewTree === undefined}
               onClick={() => void handleRestore()}
             >
               Restore
@@ -400,6 +444,35 @@ export function BackupHistorySubview({
           </li>
         ))}
       </ul>
+      {isWindowPickerShown && selectedTimestamp !== null && (
+        <label className="backup-history__window-picker">
+          Window
+          <select
+            className="backup-history__window-select"
+            value={backupWindowId ?? ""}
+            disabled={!isIdle}
+            onChange={(event) =>
+              setChosenWindow({
+                timestamp: selectedTimestamp,
+                backupWindowId: Number(event.target.value),
+              })
+            }
+            onKeyDown={handlePreviewKeyDown}
+          >
+            {backupWindowId === undefined && (
+              <option value="" disabled>
+                Choose a window
+              </option>
+            )}
+            {backupWindows.map(({ id, tree }) => (
+              <option key={id} value={id}>
+                {(id === matchedWindowId ? "This window, " : "") +
+                  describeBackupWindow(tree)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {restoreState.step === "done" ? (
         <div className="backup-history__notice" role="status">
           {describeOpenTabsResult(
@@ -433,8 +506,13 @@ export function BackupHistorySubview({
       >
         {selectedTimestamp === null ? (
           <p className="subview__empty">Select a backup to preview it.</p>
-        ) : previewTree === undefined ? (
+        ) : actualTabs === undefined ? (
           <p className="subview__empty">Loading...</p>
+        ) : previewTree === undefined ? (
+          <p className="subview__empty">
+            None of this backup’s windows seems to be this one. Choose one above
+            to preview it.
+          </p>
         ) : (
           <TreePreview tree={previewTree} highlightedIds={missingNodeIds} />
         )}
