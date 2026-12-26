@@ -152,8 +152,8 @@ export function matchWindows(
   // across browser restarts, so neither says which is newer.
   // For saved trees it’s practically never reached (two candidates sharing
   // the exact same `savedAt` millisecond); for windows within one backup
-  // snapshot, which all share the snapshot’s own `savedAt`, it’s what
-  // settles any score-bucket tie.
+  // snapshot, which all share the same `savedAt`, it’s what settles any
+  // score-bucket tie.
   //
   // Scores are bucketed (by `SCORE_TIE_EPSILON` width) rather than compared
   // pairwise (“is |a.score - b.score| within epsilon?”) so this stays a

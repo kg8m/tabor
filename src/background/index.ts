@@ -12,6 +12,7 @@ import {
 import {
   buildBackupRestoreTarget,
   fillPlaceholder,
+  findBackupWindowId,
   withoutPlaceholders,
 } from "../shared/tree/backup-restore";
 import {
@@ -1608,11 +1609,9 @@ async function syncNativeOrder(
  * state stays whatever it actually is now rather than reverting to the
  * backup’s.
  *
- * The backup’s own window IDs can’t be looked up directly against the
- * current window: like tab IDs, they don’t survive a browser restart. Used
- * the same URL-overlap matching (`matchWindows`) startup restore already
- * relies on for the same reason, rather than assuming the backup’s
- * `windows[windowId]` entry is the right one.
+ * Which of the backup’s windows is this one is up to `findBackupWindowId`,
+ * rather than assuming the backup’s `windows[windowId]` entry is the right
+ * one: like tab IDs, window IDs don’t survive a browser restart.
  *
  * The backup’s tabs missing from the window are opened one by one, depth
  * first (see `openTabsOneByOne`), each taking its place in the backup’s tree
@@ -1635,24 +1634,21 @@ async function handleRestoreBackup(
     };
   }
 
-  const backup = await loadBackup(timestamp);
-  const savedWindows: SavedWindow[] = Object.entries(backup ?? {}).map(
-    ([savedWindowId, tree]) => ({
-      id: savedWindowId,
-      tree,
-      // The whole snapshot was saved at once, so every window in it shares
-      // this same `savedAt`—see `matchWindows`’s use of it.
-      savedAt: timestamp,
-    }),
-  );
+  const backupWindows = (await loadBackup(timestamp)) ?? {};
 
   const queriedTabs = await chrome.tabs.query({ windowId });
   const actualTabs = queriedTabs
     .filter((tab) => !isTaborOwnTab(tab))
     .map((tab) => toActualTab(tab));
 
-  const [match] = matchWindows(savedWindows, [{ windowId, tabs: actualTabs }]);
-  const savedTree = match?.savedTree ?? { nodes: {}, rootIds: [] };
+  const backupWindowId = findBackupWindowId(
+    backupWindows,
+    getTreeId(windowId),
+    actualTabs,
+  );
+  const savedTree = (backupWindowId === undefined
+    ? undefined
+    : backupWindows[backupWindowId]?.tree) ?? { nodes: {}, rootIds: [] };
 
   const target = buildBackupRestoreTarget(
     savedTree,
@@ -1931,8 +1927,8 @@ const BACKUP_INTERVAL_MINUTES = 5;
  * holds the saved trees of windows closed long ago (see
  * `reloadFromStorage`). Left in, they’d make a snapshot’s contents depend on
  * whether the service worker happened to restart since startup, and give
- * `matchWindows` a closed window’s tree to pick over the current window’s
- * own when restoring.
+ * `findBackupWindowId` a closed window’s tree to pick over the current
+ * window’s own when restoring.
  *
  * Skipped while every normal window is momentarily gone (see
  * `isNormalWindowsGapPending`—e.g. between closing the last one and a
@@ -1950,11 +1946,16 @@ async function takeBackupSnapshot(): Promise<void> {
   // An incognito window’s tree is left out: it’s removed once its window
   // closes, and a backup shouldn’t keep it around past that.
   const windows = Object.fromEntries(
-    Object.entries(getAllTrees()).filter(
-      ([windowId]) =>
-        openWindowIds.has(Number(windowId)) &&
-        !isIncognitoWindow(Number(windowId)),
-    ),
+    Object.entries(getAllTrees())
+      .filter(
+        ([windowId]) =>
+          openWindowIds.has(Number(windowId)) &&
+          !isIncognitoWindow(Number(windowId)),
+      )
+      .map(([windowId, tree]) => [
+        windowId,
+        { tree, treeId: getTreeId(Number(windowId)) },
+      ]),
   );
   if (Object.keys(windows).length === 0) {
     return;

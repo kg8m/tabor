@@ -8,11 +8,24 @@ import { normalizeTree } from "./normalize";
 import type { TreeState } from "./types";
 
 /**
- * One point-in-time backup: every window’s tree as it stood at `timestamp`.
+ * One window’s tree within a backup, along with its tree ID (see
+ * `WINDOW_TREE_KEY_PREFIX`), which tells whose tree it is even after the
+ * window’s tabs have changed beyond recognition or its window ID has changed
+ * with a browser restart. `undefined` in a backup taken before tree IDs were
+ * recorded in one.
+ */
+export interface BackupWindow {
+  tree: TreeState;
+  treeId: string | undefined;
+}
+
+/**
+ * One point-in-time backup: every window’s tree as it stood at `timestamp`,
+ * keyed by window ID.
  */
 export interface BackupSnapshot {
   timestamp: number;
-  windows: Record<number, TreeState>;
+  windows: Record<number, BackupWindow>;
 }
 
 function getBackupStorageKey(timestamp: number): string {
@@ -25,19 +38,26 @@ function getBackupStorageKey(timestamp: number): string {
  */
 export async function saveBackup(
   timestamp: number,
-  windows: Record<number, TreeState>,
+  windows: Record<number, BackupWindow>,
 ): Promise<void> {
   await chrome.storage.local.set({
     [getBackupStorageKey(timestamp)]: windows,
   });
 }
 
+// A window as it may be found in storage: a backup taken before tree IDs were
+// recorded holds each window’s tree bare, without a `BackupWindow` around it.
+type StoredBackupWindow = BackupWindow | TreeState;
+
 function normalizeWindows(
-  windows: Record<number, TreeState>,
-): Record<number, TreeState> {
-  const normalized: Record<number, TreeState> = {};
-  for (const [windowId, tree] of Object.entries(windows)) {
-    normalized[Number(windowId)] = normalizeTree(tree);
+  windows: Record<number, StoredBackupWindow>,
+): Record<number, BackupWindow> {
+  const normalized: Record<number, BackupWindow> = {};
+  for (const [windowId, stored] of Object.entries(windows)) {
+    normalized[Number(windowId)] =
+      "tree" in stored
+        ? { tree: normalizeTree(stored.tree), treeId: stored.treeId }
+        : { tree: normalizeTree(stored), treeId: undefined };
   }
   return normalized;
 }
@@ -48,10 +68,10 @@ function normalizeWindows(
  */
 export async function loadBackup(
   timestamp: number,
-): Promise<Record<number, TreeState> | undefined> {
+): Promise<Record<number, BackupWindow> | undefined> {
   const key = getBackupStorageKey(timestamp);
   const result = await chrome.storage.local.get(key);
-  const windows = result[key] as Record<number, TreeState> | undefined;
+  const windows = result[key] as Record<number, StoredBackupWindow> | undefined;
   return windows === undefined ? undefined : normalizeWindows(windows);
 }
 
@@ -68,7 +88,7 @@ export async function loadAllBackups(): Promise<BackupSnapshot[]> {
   for (const [timestamp, value] of stored) {
     backups.push({
       timestamp,
-      windows: normalizeWindows(value as Record<number, TreeState>),
+      windows: normalizeWindows(value as Record<number, StoredBackupWindow>),
     });
   }
 

@@ -264,12 +264,20 @@ describe("loading backups from storage", () => {
 
   it("loadAllBackups skips a key whose timestamp isn’t numeric", async () => {
     stubStorage({
-      "tabor:backup:1000": { 1: tree },
-      "tabor:backup:abc": { 1: tree },
+      "tabor:backup:1000": { 1: { tree, treeId: "tree-a" } },
+      "tabor:backup:abc": { 1: { tree, treeId: "tree-a" } },
     });
 
     expect(await loadAllBackups()).toEqual([
-      { timestamp: 1000, windows: { 1: tree } },
+      { timestamp: 1000, windows: { 1: { tree, treeId: "tree-a" } } },
+    ]);
+  });
+
+  it("loadAllBackups reads a backup taken before tree IDs were recorded", async () => {
+    stubStorage({ "tabor:backup:1000": { 1: tree } });
+
+    expect(await loadAllBackups()).toEqual([
+      { timestamp: 1000, windows: { 1: { tree, treeId: undefined } } },
     ]);
   });
 

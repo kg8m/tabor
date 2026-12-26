@@ -8,14 +8,13 @@ import { BACKUP_KEY_PREFIX } from "../../shared/storage-keys";
 import { isTaborOwnTab, toActualTab } from "../../shared/tabs";
 import { loadAllBackups, type BackupSnapshot } from "../../shared/tree/backup";
 import {
+  findBackupWindowId,
   findMissingBackupNodes,
   getBackupNodeOpenPage,
 } from "../../shared/tree/backup-restore";
 import type { ActualTab } from "../../shared/tree/restore";
-import {
-  matchWindows,
-  type SavedWindow,
-} from "../../shared/tree/window-matching";
+import { loadTreeIdForWindow } from "../../shared/tree/storage";
+import type { TreeState } from "../../shared/tree/types";
 import { getUnopenableReason } from "../../shared/unopenable-page";
 import { formatTimestamp } from "../format";
 import {
@@ -25,6 +24,8 @@ import {
 } from "../open-tabs-result";
 import { SubviewFrame } from "./SubviewFrame";
 import { TreePreview } from "./TreePreview";
+
+const EMPTY_TREE: TreeState = { nodes: {}, rootIds: [] };
 
 interface BackupHistorySubviewProps {
   windowId: number | undefined;
@@ -79,12 +80,12 @@ export function BackupHistorySubview({
   const [selectedTimestamp, setSelectedTimestamp] = useState<number | null>(
     null,
   );
-  // Used (via `matchWindows`, below) to find which of a backup’s saved
-  // windows is actually this one: a backup’s own window IDs can’t be looked
-  // up directly, since—like tab IDs—they don’t survive a browser restart.
+  // This window’s tabs and tree ID, used to find which of a backup’s windows
+  // is actually this one (see `findBackupWindowId`).
   const [actualTabs, setActualTabs] = useState<ActualTab[] | undefined>(
     undefined,
   );
+  const [treeId, setTreeId] = useState<string | undefined>(undefined);
   const itemElements = useRef(new Map<number, HTMLLIElement>());
   const listElement = useRef<HTMLUListElement>(null);
   const previewElement = useRef<HTMLDivElement>(null);
@@ -154,17 +155,22 @@ export function BackupHistorySubview({
 
     let isCancelled = false;
 
-    async function load() {
-      const tabs = await chrome.tabs.query({ windowId });
-      if (!isCancelled) {
-        setActualTabs(
-          tabs
-            .filter((tab) => !isTaborOwnTab(tab))
-            .map((tab) => toActualTab(tab)),
-        );
+    async function load(id: number) {
+      const [tabs, loadedTreeId] = await Promise.all([
+        chrome.tabs.query({ windowId: id }),
+        loadTreeIdForWindow(id),
+      ]);
+      if (isCancelled) {
+        return;
       }
+      setActualTabs(
+        tabs
+          .filter((tab) => !isTaborOwnTab(tab))
+          .map((tab) => toActualTab(tab)),
+      );
+      setTreeId(loadedTreeId);
     }
-    void load();
+    void load(windowId);
 
     return () => {
       isCancelled = true;
@@ -203,26 +209,18 @@ export function BackupHistorySubview({
   const selectedBackup = backups?.find(
     (backup) => backup.timestamp === selectedTimestamp,
   );
-  const previewTree =
-    windowId === undefined ||
-    selectedBackup === undefined ||
-    actualTabs === undefined
+  const backupWindowId =
+    selectedBackup === undefined || actualTabs === undefined
       ? undefined
-      : (() => {
-          const savedWindows: SavedWindow[] = Object.entries(
-            selectedBackup.windows,
-          ).map(([savedWindowId, tree]) => ({
-            id: savedWindowId,
-            tree,
-            // The whole snapshot was saved at once, so every window in it
-            // shares this same `savedAt`—see `matchWindows`’s use of it.
-            savedAt: selectedBackup.timestamp,
-          }));
-          const [match] = matchWindows(savedWindows, [
-            { windowId, tabs: actualTabs },
-          ]);
-          return match?.savedTree;
-        })();
+      : findBackupWindowId(selectedBackup.windows, treeId, actualTabs);
+  // `undefined` while still loading, and empty if none of the backup’s
+  // windows seems to be this one.
+  const previewTree =
+    selectedBackup === undefined || actualTabs === undefined
+      ? undefined
+      : ((backupWindowId === undefined
+          ? undefined
+          : selectedBackup.windows[backupWindowId]?.tree) ?? EMPTY_TREE);
   // The backup’s nodes whose tabs restoring is to open, as of when this
   // window’s tabs were queried. The background service worker works them
   // out anew once restoring, so the number actually opened may differ.

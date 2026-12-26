@@ -1,3 +1,4 @@
+import type { BackupWindow } from "./backup";
 import type { ImportedTab } from "./import";
 import { removeTab, replaceTabId } from "./mutations";
 import {
@@ -9,6 +10,7 @@ import {
 } from "./restore";
 import { flattenDepthFirst } from "./queries";
 import type { TabNode, TreeState } from "./types";
+import { matchWindows } from "./window-matching";
 
 // Restoring a window’s tree to a backup snapshot on request (see
 // `handleRestoreBackup`), as opposed to reconciling a saved tree at startup
@@ -27,6 +29,43 @@ import type { TabNode, TreeState } from "./types";
 // the meantime. Placeholders never leave the target, which is kept in
 // memory: what’s saved is the target without them (see
 // `withoutPlaceholders`), so none can outlive the service worker.
+
+/**
+ * Which of a backup’s windows is the one that now holds the tree `treeId`
+ * and has `actualTabs` open, by its key in `windows`, or `undefined` if none
+ * seems to be.
+ *
+ * The same tree ID settles it, however little the tabs overlap: a backup is
+ * needed the most after closing most of a window’s tabs by mistake, which is
+ * just when their URLs no longer tell it’s the same window. Only without one
+ * (e.g. the backup has no tree IDs, or the window was closed and its tabs
+ * opened in a new one) are the windows matched by URL, as at startup (see
+ * `matchWindows`). The window IDs the backup is keyed by can’t be relied on
+ * for either, as they don’t survive a browser restart.
+ */
+export function findBackupWindowId(
+  windows: Readonly<Record<number, BackupWindow>>,
+  treeId: string | undefined,
+  actualTabs: ActualTab[],
+): number | undefined {
+  const entries = Object.entries(windows);
+
+  if (treeId !== undefined) {
+    const sameTree = entries.find(([, window]) => window.treeId === treeId);
+    if (sameTree !== undefined) {
+      return Number(sameTree[0]);
+    }
+  }
+
+  const [match] = matchWindows(
+    // The whole backup was saved at once, so there’s no recency to tell its
+    // windows apart by: any `savedAt` does, as long as they all share it.
+    entries.map(([id, { tree }]) => ({ id, tree, savedAt: 0 })),
+    // Only one window to match, so its ID makes no difference.
+    [{ windowId: 0, tabs: actualTabs }],
+  );
+  return match?.savedId === undefined ? undefined : Number(match.savedId);
+}
 
 /**
  * The page to open a tab for `node` on, missing from the window when

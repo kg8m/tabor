@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildBackupRestoreTarget,
   fillPlaceholder,
+  findBackupWindowId,
   findMissingBackupNodes,
   getBackupNodeOpenPage,
   withoutPlaceholders,
@@ -23,6 +24,85 @@ function actualTab(overrides: Partial<ActualTab> & { id: number }): ActualTab {
     ...overrides,
   };
 }
+
+function treeOf(urls: string[]): TreeState {
+  const nodes = urls.map((url, index) => createNode({ id: index + 1, url }));
+  return {
+    nodes: Object.fromEntries(nodes.map((node) => [node.id, node])),
+    rootIds: nodes.map((node) => node.id),
+  };
+}
+
+describe("findBackupWindowId", () => {
+  const manyUrls = Array.from(
+    { length: 100 },
+    (_, index) => `https://many-${index}.com`,
+  );
+
+  it("finds the window with the same tree ID, even with most of its tabs closed since", () => {
+    const windows = {
+      100: { tree: treeOf(["https://other.com"]), treeId: "tree-a" },
+      200: { tree: treeOf(manyUrls), treeId: "tree-b" },
+    };
+
+    const result = findBackupWindowId(windows, "tree-b", [
+      actualTab({ id: 1, url: "https://many-0.com" }),
+    ]);
+
+    expect(result).toBe(200);
+  });
+
+  it("prefers the window with the same tree ID over one whose URLs match better", () => {
+    const windows = {
+      100: { tree: treeOf(["https://a.com"]), treeId: "tree-a" },
+      200: { tree: treeOf(["https://b.com"]), treeId: "tree-b" },
+    };
+
+    const result = findBackupWindowId(windows, "tree-b", [
+      actualTab({ id: 1, url: "https://a.com" }),
+    ]);
+
+    expect(result).toBe(200);
+  });
+
+  it("falls back to matching by URL when no window has the same tree ID", () => {
+    const windows = {
+      100: { tree: treeOf(["https://a.com"]), treeId: "tree-a" },
+      200: { tree: treeOf(["https://b.com"]), treeId: "tree-b" },
+    };
+
+    const result = findBackupWindowId(windows, "tree-c", [
+      actualTab({ id: 1, url: "https://b.com" }),
+    ]);
+
+    expect(result).toBe(200);
+  });
+
+  it("doesn’t take a missing tree ID on both sides for the same one", () => {
+    const windows = {
+      100: { tree: treeOf(["https://a.com"]), treeId: undefined },
+      200: { tree: treeOf(["https://b.com"]), treeId: undefined },
+    };
+
+    const result = findBackupWindowId(windows, undefined, [
+      actualTab({ id: 1, url: "https://b.com" }),
+    ]);
+
+    expect(result).toBe(200);
+  });
+
+  it("returns undefined when neither the tree ID nor the URLs match", () => {
+    const windows = {
+      100: { tree: treeOf(manyUrls), treeId: undefined },
+    };
+
+    const result = findBackupWindowId(windows, "tree-a", [
+      actualTab({ id: 1, url: "https://many-0.com" }),
+    ]);
+
+    expect(result).toBeUndefined();
+  });
+});
 
 describe("getBackupNodeOpenPage", () => {
   it("returns the node’s own page when it has no original page", () => {
