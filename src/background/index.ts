@@ -30,7 +30,11 @@ import {
   flattenNestedTabs,
   resolveImportParentId,
 } from "../shared/tree/import";
-import { createTabUrlWatcher, openTabUnloaded } from "./open-tab";
+import {
+  createTabUrlWatcher,
+  openTabUnloaded,
+  type OpenTabResult,
+} from "./open-tab";
 import {
   DEBUG_LOG_KEY_PREFIX,
   NORMAL_WINDOWS_GAP_KEY,
@@ -1691,25 +1695,86 @@ async function notifyOpenTabsProgress(
 }
 
 /**
- * Opens `tabs` at the end of window `windowId`’s tree, along with their
- * tree, e.g. ones imported from a file (see `export-file.ts`): one at a
- * time, depth first, each suspended as soon as its URL is known (see
- * `openTabUnloaded`) and added under its parent with the file’s title,
- * favicon and note (see `addImportedTab`).
+ * A page for `openTabsOneByOne` to open a tab on.
+ */
+interface PageToOpen {
+  url: string;
+  title: string;
+}
+
+/**
+ * Opens a tab for each of `pages` at the end of window `windowId`, one at a
+ * time and in order, each suspended as soon as its URL is known (see
+ * `openTabUnloaded`). `onOpened` adds each tab opened to the tree, given the
+ * index of its page; a page no tab could be opened for is skipped. Stops
+ * there once the window is gone, as no other tab can be opened there either.
+ * Tells the side panel how far it has got after each page.
  *
- * Runs as a single task of the `enqueue` queue from start to end, so that
- * each tab’s node is added only once it’s been opened and suspended, under
- * its final ID: nothing else gets to handle its events in between. The
+ * Meant to run as a single task of the `enqueue` queue from start to end, so
+ * that each tab’s node is added only once it’s been opened and suspended,
+ * under its final ID: nothing else gets to handle its events in between. The
  * events queued up meanwhile find nothing left to do once they run—the
  * node’s already there for `onCreated`, and `onUpdated`/`onReplaced` for the
  * tab’s ID before suspending it find no node—so none of them overwrites the
- * file’s title with what the browser reports for a suspended tab (just its
- * host name). The flip side is that the rest of Tabor’s event handling waits
- * until the whole import is done.
+ * title `onOpened` gives the node with what the browser reports for a
+ * suspended tab (just its host name). The flip side is that the rest of
+ * Tabor’s event handling waits until every tab is open.
  *
- * Saves the tree after each tab, so that the side panel shows the tabs as
- * they’re added, and those already added stay even if the service worker
- * gets stopped partway.
+ * `onOpened` is expected to save the tree after each tab, so that the side
+ * panel shows the tabs as they’re added, and those already added stay even
+ * if the service worker gets stopped partway.
+ */
+async function openTabsOneByOne(
+  windowId: number,
+  pages: readonly PageToOpen[],
+  onOpened: (
+    index: number,
+    opened: Extract<OpenTabResult, { status: "opened" }>,
+  ) => Promise<void>,
+): Promise<OpenTabsResult> {
+  const result: OpenTabsResult = {
+    totalCount: pages.length,
+    openedCount: 0,
+    unopenablePageCount: 0,
+    isAborted: false,
+  };
+
+  const watcher = createTabUrlWatcher();
+  try {
+    for (const [index, page] of pages.entries()) {
+      const opened = await openTabUnloaded(
+        watcher,
+        windowId,
+        page.url,
+        page.title,
+      );
+      if (opened.status === "windowGone") {
+        result.isAborted = true;
+        break;
+      }
+
+      if (opened.status === "opened") {
+        result.openedCount += 1;
+        if (opened.isUnopenablePage) {
+          result.unopenablePageCount += 1;
+        }
+        await onOpened(index, opened);
+      }
+
+      // Not awaited: there’s no need to wait for the side panel.
+      void notifyOpenTabsProgress(windowId, index + 1, pages.length);
+    }
+  } finally {
+    watcher.dispose();
+  }
+  return result;
+}
+
+/**
+ * Opens `tabs` at the end of window `windowId`’s tree, along with their
+ * tree, e.g. ones imported from a file (see `export-file.ts`): one at a
+ * time, depth first (see `openTabsOneByOne`), each added under its parent
+ * with the file’s title, favicon and note (see `addImportedTab`).
  */
 async function handleImportTree(
   windowId: number,
@@ -1718,63 +1783,45 @@ async function handleImportTree(
   await ensureInitialized();
 
   const entries = flattenNestedTabs(tabs);
-  const result: OpenTabsResult = {
-    totalCount: entries.length,
-    openedCount: 0,
-    unopenablePageCount: 0,
-    isAborted: false,
-  };
   if (isDeletedWindow(windowId)) {
-    return { ...result, isAborted: true };
+    return {
+      totalCount: entries.length,
+      openedCount: 0,
+      unopenablePageCount: 0,
+      isAborted: true,
+    };
   }
 
   // Tab IDs by the index of their entry, for `resolveImportParentId`.
   const openedTabIds = new Map<number, number>();
-  const watcher = createTabUrlWatcher();
-  try {
-    for (const [index, entry] of entries.entries()) {
-      const opened = await openTabUnloaded(
-        watcher,
-        windowId,
-        entry.tab.url,
-        entry.tab.title,
+  const result = await openTabsOneByOne(
+    windowId,
+    entries.map((entry) => entry.tab),
+    async (index, opened) => {
+      const entry = entries[index];
+      if (entry === undefined) {
+        return;
+      }
+
+      openedTabIds.set(index, opened.tabId);
+      const updated = addImportedTab(
+        getTree(windowId),
+        {
+          ...entry.tab,
+          favIconUrl: normalizeFavIconUrl(entry.tab.favIconUrl),
+        },
+        {
+          id: opened.tabId,
+          url: opened.url,
+          isSuspended: opened.isSuspended,
+          isUnopenablePage: opened.isUnopenablePage,
+        },
+        resolveImportParentId(entries, index, openedTabIds),
       );
-      if (opened.status === "windowGone") {
-        result.isAborted = true;
-        break;
-      }
-
-      if (opened.status === "opened") {
-        openedTabIds.set(index, opened.tabId);
-        result.openedCount += 1;
-        if (opened.isUnopenablePage) {
-          result.unopenablePageCount += 1;
-        }
-
-        const updated = addImportedTab(
-          getTree(windowId),
-          {
-            ...entry.tab,
-            favIconUrl: normalizeFavIconUrl(entry.tab.favIconUrl),
-          },
-          {
-            id: opened.tabId,
-            url: opened.url,
-            isSuspended: opened.isSuspended,
-            isUnopenablePage: opened.isUnopenablePage,
-          },
-          resolveImportParentId(entries, index, openedTabIds),
-        );
-        setTree(windowId, updated);
-        await saveWindowTree(windowId, updated);
-      }
-
-      // Not awaited: there’s no need to wait for the side panel.
-      void notifyOpenTabsProgress(windowId, index + 1, entries.length);
-    }
-  } finally {
-    watcher.dispose();
-  }
+      setTree(windowId, updated);
+      await saveWindowTree(windowId, updated);
+    },
+  );
 
   // The tabs were opened at the end of the window in the same depth-first
   // order as the tree’s, so this is mostly a safety net.
